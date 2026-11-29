@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { approvalOf, equipmentLabel, expiryLabel, expiryOf, fmtDateTime, isPastPlan, typeIcon, typeLabel } from "@/lib/plan-meta";
+import { approvalOf, equipmentLabel, sortedMembers, expiryLabel, expiryOf, fmtDateTime, isPastPlan, typeIcon, typeLabel } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan, WorkResult } from "@/types/plan";
 import { ResultSection } from "./ResultSection";
@@ -63,7 +63,7 @@ export function PlanDetail({
   const ap = approvalOf(plan);
   const isAdmin = profile.role === "admin";
   const vehicles = (plan.work_plan_vehicles ?? []).map(v => v.vehicle).filter(Boolean) as { code: string; plate: string }[];
-  const members = (plan.work_plan_members ?? []).map(m => m.employee?.full_name).filter(Boolean) as string[];
+  const members = sortedMembers(plan).map(m => m.employee!.full_name);
   const cancelled = plan.status === "cancelled";
   const past = isPastPlan(plan);
   const hasRequest = Boolean(plan.cancel_requested_at) && !cancelled;
