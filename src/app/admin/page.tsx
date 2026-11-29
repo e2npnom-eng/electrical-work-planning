@@ -4,6 +4,7 @@ import { EmployeeTable } from "@/components/admin/EmployeeTable";
 import type { Row } from "@/components/admin/EmployeeTable";
 import { requireUser } from "@/lib/auth/requireUser";
 import { createClient } from "@/lib/supabase/server";
+import { isSuperAdminCode } from "@/lib/super-admin";
 
 export default async function AdminPage() {
   const profile = await requireUser();
@@ -23,7 +24,7 @@ export default async function AdminPage() {
           <p className="muted" style={{ margin: 0 }}>จัดคนเข้าบทบาท ผู้ดูแลระบบ / ผู้บริหาร / พนักงาน และเปิด-ปิดบัญชี · พนักงานทั้งหมด {rows.length} คน</p>
         </div>
       </div>
-      <EmployeeTable initial={rows} meId={profile.id} />
+      <EmployeeTable initial={rows} meId={profile.id} canManageAdmins={isSuperAdminCode(profile.employee_code)} />
     </main>
   </>;
 }
