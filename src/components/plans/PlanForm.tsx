@@ -12,6 +12,7 @@ import { OUTAGE_EQUIPMENT } from "@/lib/plan-meta";
 import type { Repeat } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
 import type { ApprovalStatus, Conflict, Vehicle, WorkPlan } from "@/types/plan";
+import { fmtPosition } from "@/lib/roster";
 
 export type Prefill = {
   title?: string; controller_id?: string; location?: string; start_at?: string; end_at?: string;
@@ -300,7 +301,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
               <PersonPicker className="pf-picker" id="pf-ctrl" ariaLabel="เลือกผู้ควบคุมงาน" value={controllerId} onChange={setControllerId}
                 options={[
                   ...available.filter(e => e.id === profile.id).map(e => ({ value: e.id, label: e.full_name, sub: `${e.employee_code} · ฉัน`, pinned: true })),
-                  ...available.filter(e => e.id !== profile.id).map(e => ({ value: e.id, label: e.full_name, sub: `${e.employee_code}${e.position ? ` · ${e.position}` : ""}` }))
+                  ...available.filter(e => e.id !== profile.id).map(e => ({ value: e.id, label: e.full_name, sub: `${e.employee_code}${e.position ? ` · ${fmtPosition(e.position)}` : ""}` }))
                 ]} />
             </div>
             <div className="field"><label htmlFor="pf-loc">สถานที่ปฏิบัติงาน *</label>
