@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { approvalOf, expiryLabel, expiryOf, fmtDateTime, isPastPlan, typeIcon, typeLabel } from "@/lib/plan-meta";
+import { approvalOf, equipmentLabel, expiryLabel, expiryOf, fmtDateTime, isPastPlan, typeIcon, typeLabel } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan, WorkResult } from "@/types/plan";
 import { ResultSection } from "./ResultSection";
@@ -164,7 +164,7 @@ export function PlanDetail({
               <div><dt>ฟีดเดอร์</dt><dd>{plan.outage.feeder || "-"}</dd></div>
               <div><dt>ดับไฟ</dt><dd>{fmtDateTime(plan.outage.outage_start)}</dd></div>
               <div><dt>ไฟกลับ</dt><dd>{fmtDateTime(plan.outage.outage_end)}</dd></div>
-              <div><dt>ผู้ใช้ไฟที่กระทบ</dt><dd>{plan.outage.customers != null ? `${plan.outage.customers.toLocaleString("th-TH")} ราย` : "-"}</dd></div>
+              <div><dt>ประเภทอุปกรณ์</dt><dd>{equipmentLabel(plan.outage.equipment) || "-"}</dd></div>
               {plan.outage.note && <div><dt>หมายเหตุ</dt><dd>{plan.outage.note}</dd></div>}
             </dl>
           </section>

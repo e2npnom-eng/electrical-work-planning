@@ -8,6 +8,7 @@ import { DateTime24 } from "@/components/ui/DateTime24";
 import {
   APPROVALS, WORK_TYPES, fmtDateTime, localDateTime, shiftDate
 } from "@/lib/plan-meta";
+import { OUTAGE_EQUIPMENT } from "@/lib/plan-meta";
 import type { Repeat } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
 import type { ApprovalStatus, Conflict, Vehicle, WorkPlan } from "@/types/plan";
@@ -70,7 +71,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   const [outOn, setOutOn] = useState(Boolean(o0));
   const [outFeeder, setOutFeeder] = useState(o0?.feeder ?? "");
   const [outArea, setOutArea] = useState(o0?.area ?? "");
-  const [outCust, setOutCust] = useState(o0?.customers != null ? String(o0.customers) : "");
+  const [outEquip, setOutEquip] = useState<string>(o0?.equipment ?? "");
   const [outStart, setOutStart] = useState(o0 ? localDateTime(o0.outage_start) : "");
   const [outEnd, setOutEnd] = useState(o0 ? localDateTime(o0.outage_end) : "");
   const [outNotified, setOutNotified] = useState(o0?.notified ?? false);
@@ -238,7 +239,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
         const shift = plan ? 0 : (repeat === "none" ? 0 : shiftDate(new Date(startAt), repeat, i).getTime() - baseStart);
         return {
           plan_id: id, feeder: outFeeder.trim() || null, area: outArea.trim(),
-          customers: outCust.trim() === "" ? null : Math.max(0, Math.round(Number(outCust)) || 0),
+          equipment: outEquip || null,
           outage_start: new Date(new Date(outStart).getTime() + shift).toISOString(),
           outage_end: new Date(new Date(outEnd).getTime() + shift).toISOString(),
           notified: outNotified, note: outNote.trim() || null
@@ -428,10 +429,13 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
                 <div className="field"><label htmlFor="of-area">พื้นที่ที่ไฟดับ *</label>
                   <input id="of-area" value={outArea} onChange={e => setOutArea(e.target.value)} placeholder="เช่น บ้านหนองแสง หมู่ 3, 5" /></div>
                 <div className="outage-row">
-                  <div className="field"><label htmlFor="of-feeder">ฟีดเดอร์ / จุดตัดไฟ</label>
-                    <input id="of-feeder" value={outFeeder} onChange={e => setOutFeeder(e.target.value)} placeholder="เช่น NPM-01" /></div>
-                  <div className="field"><label htmlFor="of-cust">ผู้ใช้ไฟที่ได้รับผลกระทบ (ราย)</label>
-                    <input id="of-cust" type="number" min={0} inputMode="numeric" value={outCust} onChange={e => setOutCust(e.target.value)} /></div>
+                  <div className="field"><label htmlFor="of-feeder">ฟีดเดอร์</label>
+                    <input id="of-feeder" value={outFeeder} onChange={e => setOutFeeder(e.target.value)} placeholder="เช่น NNA01" /></div>
+                  <div className="field"><label htmlFor="of-equip">ประเภทอุปกรณ์</label>
+                    <select id="of-equip" value={outEquip} onChange={e => setOutEquip(e.target.value)}>
+                      <option value="">เลือกประเภทอุปกรณ์</option>
+                      {OUTAGE_EQUIPMENT.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select></div>
                 </div>
                 <div className="outage-row">
                   <div className="field"><label htmlFor="of-start">ดับไฟ</label><DateTime24 id="of-start" value={outStart} onChange={setOutStart} required /></div>
