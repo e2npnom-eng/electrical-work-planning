@@ -348,7 +348,7 @@ export function CalendarPage({ profile, initialPlanId }: Props) {
       {selected && <PlanDetail plan={selected} profile={profile}
         canEdit={canEditPlan(profile, selected)} canDelete={canDeletePlan(profile, selected)}
         busy={busy} actionError={actionError}
-        onClose={closeDetail} onResultSaved={() => void reloadAll()}
+        onClose={closeDetail} onResultSaved={() => void reloadAll()} onFinished={() => { showToast("เสร็จสิ้นงานแล้ว"); void reloadAll(); }}
         onEdit={() => { setForm({ plan: selected }); setSelected(null); }}
         onDelete={() => void deletePlan(selected)}
         onCopy={() => copyPlan(selected)} onCopyLink={() => void copyLink(selected)}
