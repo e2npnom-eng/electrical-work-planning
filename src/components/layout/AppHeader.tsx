@@ -27,6 +27,10 @@ const NAV: { href: string; label: string; icon: ReactNode }[] = [
     icon: <svg {...svgProps}><rect x="3.5" y="4" width="17" height="16" rx="2.5" /><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5V20" /></svg>
   },
   {
+    href: "/department", label: "รายชื่อแผนก",
+    icon: <svg {...svgProps}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></svg>
+  },
+  {
     href: "/account", label: "บัญชีของฉัน",
     icon: <svg {...svgProps}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
   }
