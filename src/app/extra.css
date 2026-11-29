@@ -1352,3 +1352,17 @@
 /* รายชื่อแผนก: ไม่ตัดบรรทัดในหัวตาราง/ตำแหน่ง/รหัส */
 .roster-table th, .roster-table td.pos, .roster-table td.code, .roster-table td.nw { white-space: nowrap; }
 .roster-table th.roster-note, .roster-table td.roster-note { width: 12%; }
+
+/* จัดการรถ (แอดมิน) */
+.veh-manage { width: 100%; margin-top: 12px; }
+.veh-mgr { max-width: 640px; }
+.vm-add { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 10px; }
+.vm-add input, .vm-list input { min-width: 0; }
+.vm-list { list-style: none; margin: 0; padding: 0 0 8px; display: grid; gap: 8px; }
+.vm-list li { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line, #e3dded); border-radius: 12px; }
+.vm-list li:has(> input) { grid-template-columns: 1fr 1fr auto; }
+.vm-list li.off { opacity: .6; background: #f6f4fa; }
+.vm-list em { font-style: normal; font-size: 12px; color: var(--muted); }
+.vm-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.vm-btns .btn { min-height: 34px; height: 34px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 700px) { .vm-add, .vm-list li, .vm-list li:has(> input) { grid-template-columns: 1fr; } .vm-btns { justify-content: flex-start; } }
