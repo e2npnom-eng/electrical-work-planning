@@ -62,7 +62,8 @@ export const RESULT_OUTCOMES = [
 // อนุมัติแล้ว + ผ่านวันเริ่มงานแล้ว + ไม่ถูกยกเลิก + ยังไม่มีบันทึกผล
 export const needsResult = (p: WorkPlan) =>
   p.approval_status === "approved" && p.status !== "cancelled" && !p.work_result &&
-  new Date(p.start_at).getTime() < Date.now();
+  new Date(p.start_at).getTime() < Date.now() &&
+  (p.status === "completed" || new Date(p.end_at).getTime() <= Date.now());
 
 export const isPastPlan = (p: Pick<WorkPlan, "end_at">) => new Date(p.end_at).getTime() < startOfToday().getTime();
 
