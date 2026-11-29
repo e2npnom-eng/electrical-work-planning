@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { approvalOf, equipmentLabel, sortedMembers, expiryLabel, expiryOf, fmtDateTime, isPastPlan, typeIcon, typeLabel } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
@@ -102,9 +102,10 @@ export function PlanDetail({
   }
 
   const [imgBusy, setImgBusy] = useState(false);
+  const modalRef = useRef<HTMLElement>(null);
   async function saveImage() {
     setImgBusy(true); setFinErr("");
-    try { await savePlanImage(localResult ? { ...plan, work_result: localResult } : plan); }
+    try { if (modalRef.current) await savePlanImage(modalRef.current, plan.title, plan.start_at); }
     catch (e) { setFinErr(e instanceof Error ? e.message : "บันทึกรูปไม่สำเร็จ"); }
     setImgBusy(false);
   }
@@ -130,7 +131,7 @@ export function PlanDetail({
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label={plan.title}>
-      <section className="modal">
+      <section className="modal" ref={modalRef}>
         <div className="modal-head">
           <div>
             <span className="badge" style={{ background: ap.bg, color: ap.fg }}>{ap.label}</span>{" "}
@@ -138,7 +139,7 @@ export function PlanDetail({
             {completed && <span className="badge" style={{ background: "#DDF3E4", color: "#17653A" }}>✅ เสร็จสิ้นแล้ว</span>}
             <h2>{typeIcon(plan.work_type)} {plan.title}</h2>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="ปิด">
+          <button className="icon-btn no-img" onClick={onClose} aria-label="ปิด">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
@@ -210,7 +211,7 @@ export function PlanDetail({
           plan={localResult ? { ...plan, work_result: localResult } : plan} profile={profile} supabase={supabase}
           onSaved={r => { setLocalResult(r); onResultSaved?.(r); }} />
 
-        <div className="history">
+        <div className="history no-img">
           <button type="button" className="link-btn" onClick={() => void toggleLogs()}>
             {showLogs ? "ซ่อนประวัติการแก้ไข" : "ดูประวัติการแก้ไข"}
           </button>
@@ -256,7 +257,7 @@ export function PlanDetail({
         )}
         {(actionError || finErr) && <p className="error" role="alert">{actionError || finErr}</p>}
 
-        <div className="modal-actions">
+        <div className="modal-actions no-img">
           <button className="btn secondary" disabled={imgBusy} onClick={() => void saveImage()}>{imgBusy ? "กำลังสร้างรูป..." : "🖼 บันทึกเป็นรูปภาพ"}</button>
           {onCopy && <button className="btn secondary" onClick={onCopy}>คัดลอกแผน</button>}
           {canEdit && <button className="btn secondary" onClick={onEdit}>แก้ไข</button>}
