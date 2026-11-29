@@ -46,6 +46,13 @@ export const approvalOf = (p: Pick<WorkPlan, "approval_status">) => APPROVALS[p.
 
 export const startOfToday = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 /** งานผ่านวันไปแล้ว = วันสิ้นสุดอยู่ก่อนวันนี้ */
+export const OUTAGE_EQUIPMENT = [
+  { value: "transformer", label: "หม้อแปลง" },
+  { value: "switch_fuse", label: "สวิตซ์และฟิวส์" },
+  { value: "sf6_recloser", label: "SF6 และ Recloser" }
+] as const;
+export const equipmentLabel = (v: string | null | undefined) => OUTAGE_EQUIPMENT.find(o => o.value === v)?.label ?? "";
+
 export const RESULT_OUTCOMES = [
   { value: "completed", label: "เสร็จสมบูรณ์", icon: "✅" },
   { value: "partial", label: "เสร็จบางส่วน", icon: "🟡" },
