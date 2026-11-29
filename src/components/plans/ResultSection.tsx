@@ -16,8 +16,8 @@ const toLocal = (iso: string | null | undefined, fallback: string) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-export function ResultSection({ plan, profile, supabase, onSaved, startOpen }: {
-  plan: WorkPlan; profile: EmployeeProfile; supabase: Supa; onSaved: (r: WorkResult) => void; startOpen?: boolean;
+export function ResultSection({ plan, profile, supabase, onSaved, onAutoFinished, startOpen }: {
+  plan: WorkPlan; profile: EmployeeProfile; supabase: Supa; onSaved: (r: WorkResult) => void; onAutoFinished?: (endAt: string) => void; startOpen?: boolean;
 }) {
   const res = plan.work_result ?? null;
   const [editing, setEditing] = useState(Boolean(startOpen) && !plan.work_result);
@@ -33,6 +33,8 @@ export function ResultSection({ plan, profile, supabase, onSaved, startOpen }: {
   const canRecord = profile.role === "admin" || plan.controller_id === profile.id || plan.created_by === profile.id || isMember;
   const eligible = plan.approval_status === "approved" && plan.status !== "cancelled" && new Date(plan.start_at).getTime() < Date.now();
   if (!eligible && !res) return null;
+  // ยังไม่ถึงเวลาสิ้นสุดและยังไม่ได้กดเสร็จสิ้นงาน -> ต้องกดเสร็จสิ้นงานก่อนจึงบันทึกผลได้
+  const closed = plan.status === "completed" || new Date(plan.end_at).getTime() <= Date.now();
 
   async function save() {
     setErr("");
@@ -49,16 +51,20 @@ export function ResultSection({ plan, profile, supabase, onSaved, startOpen }: {
     setBusy(false);
     if (error) { setErr(error.message); return; }
     setEditing(false);
+    if (plan.status !== "completed" && plan.status !== "cancelled") {
+      const { data: endAt, error: fe } = await supabase.rpc("finish_plan", { p_id: plan.id });
+      if (!fe) onAutoFinished?.(typeof endAt === "string" ? endAt : new Date().toISOString());
+    }
     onSaved({ ...row, recorder: { id: profile.id, full_name: profile.full_name, employee_code: profile.employee_code } });
   }
 
   const meta = RESULT_OUTCOMES.find(o => o.value === res?.outcome);
 
   return (
-    <section className="result-box" aria-label="บันทึกผลหลังปฏิบัติงาน">
+    <section className={`result-box${!res || editing ? " no-img" : ""}`} aria-label="บันทึกผลหลังปฏิบัติงาน">
       <div className="result-head">
         <b>📝 บันทึกผลหลังปฏิบัติงาน</b>
-        {res && !editing && canRecord && <button type="button" className="link-btn" onClick={() => setEditing(true)}>แก้ไข</button>}
+        {res && !editing && canRecord && <button type="button" className="link-btn no-img" onClick={() => setEditing(true)}>แก้ไข</button>}
       </div>
 
       {res && !editing && (
@@ -73,7 +79,10 @@ export function ResultSection({ plan, profile, supabase, onSaved, startOpen }: {
         </div>
       )}
 
-      {!res && !editing && (
+      {!res && !editing && !closed && (
+        <p className="muted" style={{ margin: 0 }}>งานนี้ยังไม่ถึงเวลาสิ้นสุด — กดปุ่ม “✅ เสร็จสิ้นงาน” ด้านล่างก่อน จึงจะบันทึกผลได้</p>
+      )}
+      {!res && !editing && closed && (
         canRecord
           ? <><p className="muted" style={{ margin: "0 0 10px" }}>งานนี้ผ่านวันเริ่มแล้วแต่ยังไม่มีบันทึกผล</p>
               <button type="button" className="btn" onClick={() => setEditing(true)}>บันทึกผลการปฏิบัติงาน</button></>

@@ -209,6 +209,7 @@ export function PlanDetail({
 
         <ResultSection key={(plan.work_result?.recorded_at ?? "") + (localResult?.recorded_at ?? "") + (openResult ? "o" : "")} startOpen={openResult}
           plan={localResult ? { ...plan, work_result: localResult } : plan} profile={profile} supabase={supabase}
+          onAutoFinished={endAt => { setFin(endAt); onFinished?.(endAt); }}
           onSaved={r => { setLocalResult(r); onResultSaved?.(r); }} />
 
         <div className="history no-img">
