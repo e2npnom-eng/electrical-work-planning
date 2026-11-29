@@ -7,6 +7,7 @@ import { APPROVALS, PLAN_SELECT, WORK_TYPES, byEmployeeCode, canViewAll, equipme
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
 import { downloadReport } from "@/lib/export-report";
+import { fmtPosition } from "@/lib/roster";
 
 type Period = "month" | "lastMonth" | "quarter" | "year";
 const PERIODS: { value: Period; label: string }[] = [
@@ -163,7 +164,7 @@ export function Dashboard({ profile }: { profile: EmployeeProfile }) {
             <PersonPicker className="db-select" ariaLabel="เลือกพนักงาน" value={who} onChange={setWho} options={[
               { value: "all", label: "ทุกคน", sub: "ภาพรวมทั้งทีม", pinned: true },
               { value: profile.id, label: profile.full_name, sub: `${profile.employee_code} · ฉัน`, pinned: true },
-              ...people.filter(p => p.id !== profile.id).map(p => ({ value: p.id, label: p.full_name, sub: `${p.employee_code}${p.position ? ` · ${p.position}` : ""}` }))
+              ...people.filter(p => p.id !== profile.id).map(p => ({ value: p.id, label: p.full_name, sub: `${p.employee_code}${p.position ? ` · ${fmtPosition(p.position)}` : ""}` }))
             ]} />
           )}
           <button type="button" className="btn secondary db-export" disabled={loading || exporting} onClick={() => void exportExcel()}>
