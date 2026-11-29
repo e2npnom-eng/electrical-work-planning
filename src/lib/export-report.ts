@@ -1,5 +1,5 @@
 import type { Workbook, Worksheet, Alignment, Border } from "exceljs";
-import { APPROVALS, WORK_TYPES, RESULT_OUTCOMES, equipmentLabel, needsResult, typeLabel } from "@/lib/plan-meta";
+import { APPROVALS, WORK_TYPES, RESULT_OUTCOMES, compareStaff, equipmentLabel, needsResult, sortedMembers, typeLabel } from "@/lib/plan-meta";
 import type { WorkPlan } from "@/types/plan";
 
 const TH_MONTH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -95,7 +95,7 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
   tableHeader(list, 5, LH);
   plans.forEach((p, i) => body(list, 6 + i, [
     i + 1, thDate(p.start_at), thTime(p.start_at), thDate(p.end_at), thTime(p.end_at), p.title, typeLabel(p.work_type), p.location ?? "",
-    p.controller?.full_name ?? "-", (p.work_plan_members ?? []).map(m => m.employee?.full_name).filter(Boolean).join(", ") || "-",
+    p.controller?.full_name ?? "-", sortedMembers(p).map(m => m.employee!.full_name).join(", ") || "-",
     (p.work_plan_vehicles ?? []).map(v => v.vehicle?.code).filter(Boolean).join(", ") || "-",
     stateOf(p), p.approver?.full_name ?? "-", outcomeOf(p), p.work_result?.summary ?? "", p.work_result?.issues ?? "", p.outage ? "มี" : "-"
   ], [{ horizontal: "center" }, undefined, { horizontal: "center" }, undefined, { horizontal: "center" }]));
@@ -205,13 +205,13 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
 
   // ---------- รายบุคคล ----------
   if (r.perPerson) {
-    const m = new Map<string, { name: string; code: string; ctl: number; mem: number }>();
-    const get = (id: string, name: string, code: string) => { if (!m.has(id)) m.set(id, { name, code, ctl: 0, mem: 0 }); return m.get(id)!; };
+    const m = new Map<string, { name: string; code: string; pos: string | null; ctl: number; mem: number }>();
+    const get = (id: string, name: string, code: string, pos?: string | null) => { if (!m.has(id)) m.set(id, { name, code, pos: pos ?? null, ctl: 0, mem: 0 }); return m.get(id)!; };
     for (const p of active) {
-      if (p.controller) get(p.controller.id, p.controller.full_name, p.controller.employee_code).ctl++;
-      for (const x of p.work_plan_members ?? []) if (x.employee && x.employee.id !== p.controller?.id) get(x.employee.id, x.employee.full_name, x.employee.employee_code).mem++;
+      if (p.controller) get(p.controller.id, p.controller.full_name, p.controller.employee_code, p.controller.position).ctl++;
+      for (const x of p.work_plan_members ?? []) if (x.employee && x.employee.id !== p.controller?.id) get(x.employee.id, x.employee.full_name, x.employee.employee_code, x.employee.position).mem++;
     }
-    const arr = [...m.values()].sort((a, b) => (b.ctl + b.mem) - (a.ctl + a.mem));
+    const arr = [...m.values()].sort((a, b) => compareStaff({ employee_code: a.code, position: a.pos }, { employee_code: b.code, position: b.pos }));
     const wp = wb.addWorksheet("รายบุคคล");
     setup(wp, 5, r, "สรุปภาระงานรายบุคคล");
     tableHeader(wp, 5, ["รหัสพนักงาน", "ชื่อ-สกุล", "เป็นผู้ควบคุมงาน", "เป็นทีมงาน", "รวม (งาน)"]);

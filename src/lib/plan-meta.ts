@@ -8,7 +8,7 @@ export const PLAN_SELECT =
   "cancel_requester:employees!work_plans_cancel_requested_by_fkey(id, full_name, employee_code), " +
   "work_result:work_results(*, recorder:employees!work_results_recorded_by_fkey(id, full_name, employee_code)), " +
   "outage:outage_plans(*), " +
-  "work_plan_members(employee_id, employee:employees(id, full_name, employee_code)), " +
+  "work_plan_members(employee_id, employee:employees(id, full_name, employee_code, position)), " +
   "work_plan_vehicles(vehicle_id, vehicle:vehicles(id, code, plate))";
 
 export const WORK_TYPES: { value: string; label: string; icon: string }[] = [
@@ -123,12 +123,36 @@ export function expiryOf(p: Pick<WorkPlan, "end_at" | "status" | "approval_statu
 }
 export const expiryLabel = (k: Expiry) => (k === "over" ? "❗ ผ่านวันแล้ว" : k === "today" ? "⏰ หมดเวลาวันนี้" : "⏰ เหลือ 1 วัน");
 
-export function byEmployeeCode<T extends { employee_code: string }>(list: T[]): T[] {
-  // รหัสตัวเลข (พนักงาน) เรียงน้อยไปมากก่อน แล้วตามด้วยรหัสอื่น เช่น ทีมงาน (TEAM01…) ไว้ล่างสุด
+/** ลำดับตำแหน่งทั้งระบบ: หผ.ปบ. → ชผ.ปบ. → พชง.7 ลงมา → ชชง. → ตำแหน่งอื่น/ยังไม่กรอก */
+export function positionRank(pos: string | null | undefined): number {
+  const t = (pos ?? "").trim();
+  if (/^หผ\./.test(t)) return 0;
+  if (/^ชผ\./.test(t)) return 1;
+  // พชง.7 และ "วิศวกรไฟฟ้า ระดับ 7" ถือเป็นระดับเดียวกัน (7 = 7)
+  const m = t.match(/^พชง\.?\s*(\d+)/) ?? t.match(/ระดับ\s*(\d+)/);
+  if (m) return 2 + (99 - Number(m[1])) / 100;   // ระดับสูง (7) มาก่อน ระดับต่ำ
+  if (/^ชชง\./.test(t)) return 3;
+  return 4;
+}
+
+type Staff = { employee_code: string; position?: string | null };
+/** เทียบลำดับคน: ตำแหน่งก่อน แล้วรหัสพนักงานน้อย→มาก; รหัสที่ไม่ใช่ตัวเลข (TEAM…) ไว้ท้ายสุด */
+export function compareStaff(a: Staff, b: Staff): number {
   const isNum = (c: string) => /^\d+$/.test(c);
-  return [...list].sort((a, b) => {
-    const an = isNum(a.employee_code), bn = isNum(b.employee_code);
-    if (an !== bn) return an ? -1 : 1;
-    return a.employee_code.length - b.employee_code.length || a.employee_code.localeCompare(b.employee_code);
-  });
+  const an = isNum(a.employee_code), bn = isNum(b.employee_code);
+  if (an !== bn) return an ? -1 : 1;
+  return positionRank(a.position) - positionRank(b.position)
+    || a.employee_code.length - b.employee_code.length
+    || a.employee_code.localeCompare(b.employee_code);
+}
+
+export function byEmployeeCode<T extends Staff>(list: T[]): T[] {
+  return [...list].sort(compareStaff);
+}
+
+/** ทีมงานของแผน เรียงตามลำดับตำแหน่ง/รหัสเดียวกับทั้งระบบ */
+export function sortedMembers(p: Pick<WorkPlan, "work_plan_members">) {
+  return [...(p.work_plan_members ?? [])]
+    .filter(m => m.employee)
+    .sort((a, b) => compareStaff(a.employee!, b.employee!));
 }
