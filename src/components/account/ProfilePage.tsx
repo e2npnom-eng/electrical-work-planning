@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_LABELS } from "@/lib/plan-meta";
+import { CalendarSync } from "@/components/account/CalendarSync";
 import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 import type { EmployeeProfile } from "@/types/employee";
 
@@ -118,6 +119,8 @@ export function ProfilePage({ profile, extra }: { profile: EmployeeProfile; extr
           </div>
         )}
       </section>
+
+      <CalendarSync />
     </div>
   );
 }
