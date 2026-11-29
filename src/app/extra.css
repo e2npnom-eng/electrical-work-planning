@@ -1303,3 +1303,7 @@
 @media screen and (max-width: 700px) {
   .head-actions .btn.db-export { width: 100%; order: 2; }
 }
+
+/* ป้ายผู้ดูแลระบบหลัก/สำรอง */
+.admin-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: middle; background: #e9e6ef; color: #4f4860; }
+.admin-tag.main { background: #4b2a86; color: #fff; }
