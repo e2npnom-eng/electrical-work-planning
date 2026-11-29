@@ -1335,3 +1335,6 @@
   .roster-table thead { display: table-header-group; }
   .roster-table tr { break-inside: avoid; }
 }
+
+/* คอลัมน์หมายเหตุ (เว้นว่างไว้เขียน/พิมพ์) */
+.roster-table th.roster-note, .roster-table td.roster-note { min-width: 110px; width: 15%; }
