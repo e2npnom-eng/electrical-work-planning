@@ -1,7 +1,7 @@
 export type WorkStatus = "planned" | "in_progress" | "completed" | "cancelled";
 export type ApprovalStatus = "draft" | "pending" | "approved" | "returned";
 
-export type PersonRef = { id: string; full_name: string; employee_code: string };
+export type PersonRef = { id: string; full_name: string; employee_code: string; position?: string | null };
 
 export type Vehicle = { id: string; code: string; plate: string; sort_order?: number; active?: boolean };
 
