@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_LABELS } from "@/lib/plan-meta";
+import { isSuperAdminCode } from "@/lib/super-admin";
 import type { Role } from "@/types/employee";
 
 export type Row = {
@@ -10,12 +11,12 @@ export type Row = {
 };
 
 const COLUMNS: { role: Role; icon: string; desc: string }[] = [
-  { role: "admin", icon: "🛡️", desc: "อนุมัติ/ยกเลิกแผนงาน จัดการสิทธิ์ทั้งระบบ" },
+  { role: "admin", icon: "🛡️", desc: "อนุมัติแผนงาน จัดการระบบ (หลัก + สำรอง)" },
   { role: "executive", icon: "👔", desc: "ดูแผนงานของทุกคน (ไม่มีสิทธิ์อนุมัติ)" },
   { role: "employee", icon: "👷", desc: "วางแผนงานและดูแผนงานของตนเอง" }
 ];
 
-export function EmployeeTable({ initial, meId }: { initial: Row[]; meId: string }) {
+export function EmployeeTable({ initial, meId, canManageAdmins }: { initial: Row[]; meId: string; canManageAdmins: boolean }) {
   const supabase = useMemo(() => createClient(), []);
   const [rows, setRows] = useState<Row[]>(initial);
   const [q, setQ] = useState("");
@@ -64,7 +65,7 @@ export function EmployeeTable({ initial, meId }: { initial: Row[]; meId: string 
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="note-box" role="status">{notice}</p>}
-    {adding && <AddEmployeeDialog onClose={() => setAdding(false)} onCreated={(row) => {
+    {adding && <AddEmployeeDialog canManageAdmins={canManageAdmins} onClose={() => setAdding(false)} onCreated={(row) => {
       setRows(cur => [...cur, row]); setMovedId(row.id); setTimeout(() => setMovedId(m => m === row.id ? "" : m), 2500);
       setNotice(`เพิ่ม ${row.full_name} แล้ว · ชื่อผู้ใช้และรหัสผ่านเริ่มต้นคือ ${row.employee_code} (ให้เจ้าตัวเปลี่ยนรหัสผ่านหลังเข้าสู่ระบบ)`);
       setAdding(false);
@@ -87,27 +88,29 @@ export function EmployeeTable({ initial, meId }: { initial: Row[]; meId: string 
               {list.map(r => {
                 const isMe = r.id === meId;
                 const busy = savingId === r.id;
+                const locked = r.role === "admin" && !canManageAdmins;   // เฉพาะผู้ดูแลระบบหลักจัดการผู้ดูแลระบบได้
+                const lockTip = "เฉพาะผู้ดูแลระบบหลักเท่านั้น";
                 return (
                   <article key={r.id} className={`role-card${r.active ? "" : " is-off"}${movedId === r.id ? " just-moved" : ""}`}>
                     <div className="role-card-top">
                       <span className="role-avatar" aria-hidden="true">{r.full_name.replace(/^(นาย|นางสาว|นาง)/, "").trim().charAt(0) || "•"}</span>
                       <div className="role-who">
-                        <b>{r.full_name}{isMe && <small className="muted"> (ฉัน)</small>}</b>
+                        <b>{r.full_name}{isMe && <small className="muted"> (ฉัน)</small>}{r.role === "admin" && <span className={`admin-tag${isSuperAdminCode(r.employee_code) ? " main" : ""}`}>{isSuperAdminCode(r.employee_code) ? "หลัก" : "สำรอง"}</span>}</b>
                         <small className="muted">{r.employee_code}{r.position ? ` · ${r.position}` : ""}</small>
                       </div>
                     </div>
                     <div className="role-card-actions">
                       <label className="role-assign">
                         <span>กำหนดบทบาท</span>
-                        <select value={r.role} disabled={isMe || busy} aria-label={`กำหนดบทบาทของ ${r.full_name}`}
-                          title={isMe ? "ไม่สามารถเปลี่ยนสิทธิ์ของตัวเองได้" : undefined}
+                        <select value={r.role} disabled={isMe || busy || locked} aria-label={`กำหนดบทบาทของ ${r.full_name}`}
+                          title={isMe ? "ไม่สามารถเปลี่ยนสิทธิ์ของตัวเองได้" : locked ? lockTip : undefined}
                           onChange={e => void patch(r.id, { role: e.target.value as Role })}>
-                          {COLUMNS.map(c => <option key={c.role} value={c.role}>{ROLE_LABELS[c.role]}</option>)}
+                          {COLUMNS.filter(c => c.role !== "admin" || canManageAdmins || r.role === "admin").map(c => <option key={c.role} value={c.role}>{ROLE_LABELS[c.role]}</option>)}
                         </select>
                       </label>
-                      <button type="button" className={`active-switch${r.active ? " on" : ""}`} disabled={isMe || busy}
+                      <button type="button" className={`active-switch${r.active ? " on" : ""}`} disabled={isMe || busy || locked}
                         role="switch" aria-checked={r.active} aria-label={`เปิดใช้งานบัญชี ${r.full_name}`}
-                        title={r.active ? "ใช้งานอยู่ (กดเพื่อปิดบัญชี)" : "ปิดใช้งาน (กดเพื่อเปิด)"}
+                        title={locked ? lockTip : r.active ? "ใช้งานอยู่ (กดเพื่อปิดบัญชี)" : "ปิดใช้งาน (กดเพื่อเปิด)"}
                         onClick={() => void patch(r.id, { active: !r.active })}>
                         <i /><span>{r.active ? "ใช้งาน" : "ปิด"}</span>
                       </button>
@@ -124,11 +127,11 @@ export function EmployeeTable({ initial, meId }: { initial: Row[]; meId: string 
                         </span>
                       ) : (
                         <>
-                          <button type="button" className="reset-btn" disabled={isMe || busy}
-                            title={isMe ? "รีเซ็ตรหัสผ่านของตัวเองไม่ได้ (ใช้เมนูเปลี่ยนรหัสผ่าน)" : "รีเซ็ตรหัสผ่านเป็นรหัสพนักงาน"}
+                          <button type="button" className="reset-btn" disabled={isMe || busy || locked}
+                            title={isMe ? "รีเซ็ตรหัสผ่านของตัวเองไม่ได้ (ใช้เมนูเปลี่ยนรหัสผ่าน)" : locked ? lockTip : "รีเซ็ตรหัสผ่านเป็นรหัสพนักงาน"}
                             onClick={() => setConfirm({ id: r.id, kind: "reset" })}>🔑 รีเซ็ตรหัสผ่าน</button>
-                          <button type="button" className="del-btn" disabled={isMe || busy} aria-label={`ลบ ${r.full_name}`}
-                            title={isMe ? "ไม่สามารถลบบัญชีของตัวเองได้" : "ลบรายชื่อ"} onClick={() => setConfirm({ id: r.id, kind: "del" })}>🗑 ลบ</button>
+                          <button type="button" className="del-btn" disabled={isMe || busy || locked} aria-label={`ลบ ${r.full_name}`}
+                            title={isMe ? "ไม่สามารถลบบัญชีของตัวเองได้" : locked ? lockTip : "ลบรายชื่อ"} onClick={() => setConfirm({ id: r.id, kind: "del" })}>🗑 ลบ</button>
                         </>
                       )}
                     </div>
@@ -145,7 +148,7 @@ export function EmployeeTable({ initial, meId }: { initial: Row[]; meId: string 
 
 const PREFIXES = ["นาย", "นาง", "นางสาว"];
 
-function AddEmployeeDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (row: Row) => void }) {
+function AddEmployeeDialog({ onClose, onCreated, canManageAdmins }: { onClose: () => void; onCreated: (row: Row) => void; canManageAdmins: boolean }) {
   const supabase = useMemo(() => createClient(), []);
   const [code, setCode] = useState("");
   const [prefix, setPrefix] = useState("นาย");
@@ -192,7 +195,7 @@ function AddEmployeeDialog({ onClose, onCreated }: { onClose: () => void; onCrea
               </select></div>
             <div className="field"><label htmlFor="ae-role">บทบาท</label>
               <select id="ae-role" value={role} onChange={e => setRole(e.target.value as Role)}>
-                {(Object.keys(ROLE_LABELS) as Role[]).map(k => <option key={k} value={k}>{ROLE_LABELS[k]}</option>)}
+                {(Object.keys(ROLE_LABELS) as Role[]).filter(k => k !== "admin" || canManageAdmins).map(k => <option key={k} value={k}>{ROLE_LABELS[k]}</option>)}
               </select></div>
           </div>
           <div className="two-col">
