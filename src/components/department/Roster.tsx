@@ -12,8 +12,8 @@ export function Roster({ rows }: { rows: RosterRow[] }) {
       <div className="page-head no-print">
         <div>
           <h1>รายชื่อแผนก</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            พนักงานในแผนก {rows.length} คน · ข้อมูลตามหน้า &ldquo;ข้อมูลส่วนตัว&rdquo; ของแต่ละคน (ตำแหน่ง/เบอร์ที่ยังไม่กรอกจะเว้นว่าง)
+          <p className="muted roster-sub" style={{ margin: 0 }}>
+            พนักงานในแผนก {rows.length} คน · ข้อมูลตามหน้า &ldquo;ข้อมูลส่วนตัว&rdquo; (ช่องที่ยังไม่กรอกจะเว้นว่าง)
           </p>
         </div>
         <div className="head-actions">
