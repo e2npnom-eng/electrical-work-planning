@@ -41,11 +41,11 @@ export function Roster({ rows }: { rows: RosterRow[] }) {
                 return (
                   <tr key={r.id}>
                     <td className="c">{i + 1}</td>
-                    <td className="c">{r.employee_code}</td>
+                    <td className="c code">{r.employee_code}</td>
                     <td>{n.prefix}</td>
                     <td>{n.first}</td>
                     <td>{n.last}</td>
-                    <td>{fmtPosition(r.position)}</td>
+                    <td className="pos">{fmtPosition(r.position)}</td>
                     <td className="nw">{r.phone ?? ""}</td>
                     <td className="roster-note"></td>
                   </tr>
