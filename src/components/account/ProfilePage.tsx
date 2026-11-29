@@ -7,6 +7,7 @@ import { ROLE_LABELS } from "@/lib/plan-meta";
 import { CalendarSync } from "@/components/account/CalendarSync";
 import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 import type { EmployeeProfile } from "@/types/employee";
+import { fmtPosition } from "@/lib/roster";
 
 type Extra = { position: string; phone: string };
 
@@ -75,7 +76,7 @@ export function ProfilePage({ profile, extra }: { profile: EmployeeProfile; extr
           <dl className="profile-grid">
             <div><dt>ชื่อ-นามสกุล</dt><dd>{saved.full_name}</dd></div>
             <div><dt>รหัสพนักงาน</dt><dd>{profile.employee_code}</dd></div>
-            <div><dt>ตำแหน่ง</dt><dd>{saved.position || <span className="muted">ยังไม่ได้ระบุ</span>}</dd></div>
+            <div><dt>ตำแหน่ง</dt><dd>{fmtPosition(saved.position) || <span className="muted">ยังไม่ได้ระบุ</span>}</dd></div>
             <div><dt>เบอร์โทรศัพท์</dt><dd>{saved.phone || <span className="muted">ยังไม่ได้ระบุ</span>}</dd></div>
             <div><dt>บทบาทในระบบ</dt><dd>{ROLE_LABELS[profile.role]}</dd></div>
             <div><dt>สถานะบัญชี</dt><dd><span className="status-ok">● ใช้งานอยู่</span></dd></div>
