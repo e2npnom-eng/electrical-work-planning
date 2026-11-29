@@ -5,16 +5,16 @@ import { fromYmd, ymd } from "./dates";
 export type VehicleRow = { v: Vehicle; uses: WorkPlan[] };
 
 /** แผง "รถวันนี้ / สถานะรถ": เลือกวันที่ดูว่าคันไหนว่าง และกดที่รถเพื่อเพิ่มแผนงานด้วยรถคันนั้น */
-export function VehiclePanel({ vehicles, rows, vehDate, setVehDate, onPick, onOpenPlan }: {
+export function VehiclePanel({ vehicles, rows, vehDate, setVehDate, onPick, onOpenPlan, onManage }: {
   vehicles: Vehicle[]; rows: VehicleRow[]; vehDate: string; setVehDate: (v: string) => void;
-  onPick: (v: Vehicle, date: string) => void; onOpenPlan: (p: WorkPlan) => void;
+  onPick: (v: Vehicle, date: string) => void; onOpenPlan: (p: WorkPlan) => void; onManage?: () => void;
 }) {
   const vehDay = fromYmd(vehDate);
   const vehIsToday = vehDate === ymd(new Date());
   const freeVehicles = rows.filter(x => x.uses.length === 0).length;
   const dateLabel = vehDay.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const shiftVehDate = (n: number) => setVehDate(ymd(new Date(vehDay.getFullYear(), vehDay.getMonth(), vehDay.getDate() + n)));
-  if (vehicles.length === 0) return null;
+  if (vehicles.length === 0 && !onManage) return null;
   return (
     <section className="panel side-panel vehicle-panel" aria-label="สถานะรถวันนี้">
             <div className="today-head">
@@ -47,6 +47,7 @@ export function VehiclePanel({ vehicles, rows, vehDate, setVehDate, onPick, onOp
                 </div>
               ))}
             </div>
+            {onManage && <button type="button" className="btn secondary veh-manage" onClick={onManage}>⚙ จัดการรถ (เพิ่ม/แก้ไข/ลบ)</button>}
           </section>
   );
 }

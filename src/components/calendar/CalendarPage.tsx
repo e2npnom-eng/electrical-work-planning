@@ -19,6 +19,7 @@ import { PlanItem } from "./PlanItem";
 import { StatCards } from "./StatCards";
 import { SummaryPanel } from "./SummaryPanel";
 import { VehiclePanel } from "./VehiclePanel";
+import { VehicleManager } from "./VehicleManager";
 import { usePlanActions } from "./usePlanActions";
 import { DAY, dayStart, fromYmd, overlaps, ymd } from "./dates";
 import {
@@ -47,6 +48,7 @@ export function CalendarPage({ profile, initialPlanId }: Props) {
 
   const [plans, setPlans] = useState<WorkPlan[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [vehMgr, setVehMgr] = useState(false);
   const [window2, setWindow2] = useState<WorkPlan[]>([]);
   const [attention, setAttention] = useState<WorkPlan[]>([]);
   const [employees, setEmployees] = useState<EmployeeProfile[]>([]);
@@ -113,6 +115,11 @@ export function CalendarPage({ profile, initialPlanId }: Props) {
   const reloadAll = useCallback(async () => {
     await Promise.all([loadRange(), loadSide(), loadVeh(), refreshSelected()]);
   }, [loadRange, loadSide, loadVeh, refreshSelected]);
+
+  const loadVehicles = useCallback(async () => {
+    const { data } = await supabase.from("vehicles").select("id, code, plate, sort_order, active").eq("active", true).order("sort_order");
+    if (data) setVehicles(data as Vehicle[]);
+  }, [supabase]);
 
   useEffect(() => { void loadVeh(); }, [loadVeh]);
 
@@ -328,8 +335,8 @@ export function CalendarPage({ profile, initialPlanId }: Props) {
           {todayList.length === 0 ? <p className="muted">ไม่มีงานวันนี้</p>
             : todayList.map((p, i) => <PlanItem key={p.id} plan={p} no={i + 1} showWho={scope === "all"} onOpen={setSelected} />)}
         </section>
-        {vehicles.length > 0 && <VehiclePanel vehicles={vehicles} rows={vehicleToday} vehDate={vehDate} setVehDate={setVehDate}
-          onPick={newWithVehicle} onOpenPlan={setSelected} />}
+        {(vehicles.length > 0 || isAdmin) && <VehiclePanel vehicles={vehicles} rows={vehicleToday} vehDate={vehDate} setVehDate={setVehDate}
+          onPick={newWithVehicle} onOpenPlan={setSelected} onManage={isAdmin ? () => setVehMgr(true) : undefined} />}
       </aside>
       </div>
 
@@ -345,6 +352,7 @@ export function CalendarPage({ profile, initialPlanId }: Props) {
       {form && <PlanForm profile={profile} employees={employees} vehicles={vehicles} plan={form.plan} prefill={form.prefill}
         onClose={() => setForm(null)}
         onSaved={async () => { setForm(null); setSelected(null); await reloadAll(); showToast("บันทึกแล้ว"); }} />}
+      {vehMgr && isAdmin && <VehicleManager supabase={supabase} onClose={() => setVehMgr(false)} onChanged={() => { void loadVehicles(); void loadVeh(); }} />}
       {selected && <PlanDetail plan={selected} profile={profile}
         canEdit={canEditPlan(profile, selected)} canDelete={canDeletePlan(profile, selected)}
         busy={busy} actionError={actionError}
