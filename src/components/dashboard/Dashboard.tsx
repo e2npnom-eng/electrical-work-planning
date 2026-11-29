@@ -6,6 +6,7 @@ import { PersonPicker } from "@/components/ui/PersonPicker";
 import { APPROVALS, PLAN_SELECT, WORK_TYPES, byEmployeeCode, canViewAll, equipmentLabel, fmtDate, fmtTime, isPastPlan, needsResult } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
+import { downloadReport } from "@/lib/export-report";
 
 type Period = "month" | "lastMonth" | "quarter" | "year";
 const PERIODS: { value: Period; label: string }[] = [
@@ -37,6 +38,7 @@ export function Dashboard({ profile }: { profile: EmployeeProfile }) {
   const [upcoming, setUpcoming] = useState<WorkPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   const { from, to, bucket } = useMemo(() => rangeOf(period), [period]);
 
@@ -108,7 +110,7 @@ export function Dashboard({ profile }: { profile: EmployeeProfile }) {
     const ranking = [...pmap.values()].sort((a, b) => b.value - a.value).slice(0, 10);
     return {
       total: act.length, approved: cnt("approved"), pending: cnt("pending"), returned: cnt("returned"), draft: cnt("draft"),
-      cancelled: cancelled.length, overdue, noResult, trend, types, vehicles, ranking
+      rows: all, cancelled: cancelled.length, overdue, noResult, trend, types, vehicles, ranking
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plans, personId, from, to, bucket]);
@@ -125,6 +127,16 @@ export function Dashboard({ profile }: { profile: EmployeeProfile }) {
   const periodLabel = period === "year" ? `ปี ${thYear(from)}`
     : bucket === "month" ? `${TH_MONTH[from.getMonth()]} – ${TH_MONTH[to.getMonth() === 0 ? 11 : to.getMonth() - 1]} ${thYear(from)}`
       : `${TH_MONTH[from.getMonth()]} ${thYear(from)}`;
+  async function exportExcel() {
+    setExporting(true); setError("");
+    try {
+      await downloadReport({
+        plans: d.rows, from, to, period, scopeAll: !personId, scopeName: whoName === "ของฉัน" ? profile.full_name : whoName,
+        issuer: profile.full_name, perPerson: viewAll && !personId
+      });
+    } catch (e) { setError("ส่งออก Excel ไม่สำเร็จ: " + (e instanceof Error ? e.message : String(e))); }
+    setExporting(false);
+  }
   const pct = (v: number) => d.total ? Math.round((v / d.total) * 100) : 0;
   const whoName = personId ? (personId === profile.id ? "ของฉัน" : people.find(p => p.id === personId)?.full_name ?? "") : "ทุกคน";
 
@@ -154,6 +166,9 @@ export function Dashboard({ profile }: { profile: EmployeeProfile }) {
               ...people.filter(p => p.id !== profile.id).map(p => ({ value: p.id, label: p.full_name, sub: `${p.employee_code}${p.position ? ` · ${p.position}` : ""}` }))
             ]} />
           )}
+          <button type="button" className="btn secondary db-export" disabled={loading || exporting} onClick={() => void exportExcel()}>
+            {exporting ? "กำลังสร้างไฟล์..." : "⬇ ส่งออก Excel"}
+          </button>
           <div className="seg" role="group" aria-label="ช่วงเวลา">
             {PERIODS.map(p => <button key={p.value} type="button" aria-pressed={period === p.value} onClick={() => setPeriod(p.value)}>{p.label}</button>)}
           </div>
