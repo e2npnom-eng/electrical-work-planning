@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { ROLE_LABELS, compareStaff } from "@/lib/plan-meta";
 import { isSuperAdminCode } from "@/lib/super-admin";
 import type { Role } from "@/types/employee";
+import { fmtPosition } from "@/lib/roster";
 
 export type Row = {
   id: string; employee_code: string; full_name: string; role: Role; active: boolean; position?: string | null;
@@ -96,7 +97,7 @@ export function EmployeeTable({ initial, meId, canManageAdmins }: { initial: Row
                       <span className="role-avatar" aria-hidden="true">{r.full_name.replace(/^(นาย|นางสาว|นาง)/, "").trim().charAt(0) || "•"}</span>
                       <div className="role-who">
                         <b>{r.full_name}{isMe && <small className="muted"> (ฉัน)</small>}{r.role === "admin" && <span className={`admin-tag${isSuperAdminCode(r.employee_code) ? " main" : ""}`}>{isSuperAdminCode(r.employee_code) ? "หลัก" : "สำรอง"}</span>}</b>
-                        <small className="muted">{r.employee_code}{r.position ? ` · ${r.position}` : ""}</small>
+                        <small className="muted">{r.employee_code}{r.position ? ` · ${fmtPosition(r.position)}` : ""}</small>
                       </div>
                     </div>
                     <div className="role-card-actions">
