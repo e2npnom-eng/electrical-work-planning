@@ -128,7 +128,9 @@ export function positionRank(pos: string | null | undefined): number {
   const t = (pos ?? "").trim();
   if (/^หผ\./.test(t)) return 0;
   if (/^ชผ\./.test(t)) return 1;
-  // พชง.7 และ "วิศวกรไฟฟ้า ระดับ 7" ถือเป็นระดับเดียวกัน (7 = 7)
+  // วิศวกร (วศก.4 / วิศวกร… ระดับ 4) อยู่ระดับเดียวกับ พชง.4 แต่แสดง "ก่อน" พชง. ในระดับนั้น
+  const eng = t.match(/^วศก\.?\s*(\d+)/) ?? (/วิศวกร/.test(t) ? t.match(/ระดับ\s*(\d+)/) : null);
+  if (eng) return 2 + (99 - Number(eng[1])) / 100 - 0.001;
   const m = t.match(/^พชง\.?\s*(\d+)/) ?? t.match(/ระดับ\s*(\d+)/);
   if (m) return 2 + (99 - Number(m[1])) / 100;   // ระดับสูง (7) มาก่อน ระดับต่ำ
   if (/^ชชง\./.test(t)) return 3;
