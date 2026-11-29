@@ -1295,3 +1295,11 @@
   }
   .chips.team-grid .person b { width: 20px; height: 20px; font-size: 11px; display: inline-grid; place-items: center; }
 }
+
+/* ปุ่มส่งออก Excel ในแดชบอร์ด: ไม่ลอยแบบปุ่มเพิ่มแผนงานบนมือถือ */
+@media screen {
+  .head-actions .btn.db-export { position: static; box-shadow: none; border-radius: 12px; width: auto; height: auto; min-height: 44px; padding: 8px 16px; }
+}
+@media screen and (max-width: 700px) {
+  .head-actions .btn.db-export { width: 100%; order: 2; }
+}
