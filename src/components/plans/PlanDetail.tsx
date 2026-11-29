@@ -140,7 +140,7 @@ export function PlanDetail({
         </dl>
         <div style={{ marginBottom: 24 }}>
           <div className="muted" style={{ marginBottom: 10 }}>ทีมงาน</div>
-          {members.length ? <div className="chips">
+          {members.length ? <div className="chips team-grid">
             {members.map((name, i) => <span className="person" key={i}><b>{name.charAt(0)}</b>{name}</span>)}
           </div> : <span>-</span>}
         </div>
