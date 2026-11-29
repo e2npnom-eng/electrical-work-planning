@@ -283,6 +283,7 @@ export function MySchedule({ profile }: { profile: EmployeeProfile }) {
       {selected && <PlanDetail plan={selected} profile={profile}
         canEdit={false} canDelete={false}
         onResultSaved={r => setSelected(prev => prev ? { ...prev, work_result: r } : prev)}
+        onFinished={endAt => setSelected(prev => prev ? { ...prev, status: "completed", end_at: endAt } : prev)}
         onClose={() => setSelected(null)} onEdit={() => undefined} onDelete={() => undefined} />}
     </div>
   );
