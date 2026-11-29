@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { ROLE_LABELS } from "@/lib/plan-meta";
+import { ROLE_LABELS, compareStaff } from "@/lib/plan-meta";
 import { isSuperAdminCode } from "@/lib/super-admin";
 import type { Role } from "@/types/employee";
 
@@ -55,7 +55,7 @@ export function EmployeeTable({ initial, meId, canManageAdmins }: { initial: Row
 
   const needle = q.trim().toLowerCase();
   const match = (r: Row) => !needle || r.full_name.toLowerCase().includes(needle) || r.employee_code.toLowerCase().includes(needle);
-  const byCode = (a: Row, b: Row) => a.employee_code.length - b.employee_code.length || a.employee_code.localeCompare(b.employee_code);
+  const byCode = compareStaff;
 
   return <>
     <div className="filters role-search">
