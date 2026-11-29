@@ -1309,7 +1309,9 @@
 .admin-tag.main { background: #4b2a86; color: #fff; }
 
 /* ===== รายชื่อแผนก ===== */
-.roster-page { max-width: 980px; }
+@media screen {
+  main.page.roster-page { max-width: none !important; width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; padding-left: 28px; padding-right: 28px; box-sizing: border-box; }
+}
 .roster-sheet { background: #fff; border: 1px solid var(--line, #e3dded); border-radius: 16px; padding: 22px 22px 26px; }
 .roster-head { display: grid; justify-items: center; gap: 2px; text-align: center; margin-bottom: 16px; }
 .roster-head b { font-size: 18px; }
@@ -1338,3 +1340,7 @@
 
 /* คอลัมน์หมายเหตุ (เว้นว่างไว้เขียน/พิมพ์) */
 .roster-table th.roster-note, .roster-table td.roster-note { min-width: 110px; width: 15%; }
+
+/* รายชื่อแผนก: ไม่ตัดบรรทัดในหัวตาราง/ตำแหน่ง/รหัส */
+.roster-table th, .roster-table td.pos, .roster-table td.code, .roster-table td.nw { white-space: nowrap; }
+.roster-table th.roster-note, .roster-table td.roster-note { width: 12%; }
