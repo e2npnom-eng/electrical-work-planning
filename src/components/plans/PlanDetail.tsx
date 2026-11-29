@@ -6,6 +6,7 @@ import { approvalOf, equipmentLabel, sortedMembers, expiryLabel, expiryOf, fmtDa
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan, WorkResult } from "@/types/plan";
 import { ResultSection } from "./ResultSection";
+import { savePlanImage } from "@/lib/plan-image";
 
 type Log = {
   id: number; action: string; actor_name: string | null;
@@ -49,7 +50,7 @@ function Linkified({ text }: { text: string }) {
 
 export function PlanDetail({
   plan: planProp, profile, canEdit, canDelete, onClose, onEdit, onDelete,
-  onCopy, onCopyLink, onResultSaved, onFinished, onSubmit, onApprove, onReturn, busy, actionError,
+  onCopy, onResultSaved, onFinished, onSubmit, onApprove, onReturn, busy, actionError,
   onCancelRequest, onCancelWithdraw, onCancelApprove, onCancelReject, onCancelNow
 }: Props) {
   const supabase = useMemo(() => createClient(), []);
@@ -98,6 +99,14 @@ export function PlanDetail({
     const endAt = typeof data === "string" ? data : new Date().toISOString();
     setFin(endAt); setOpenResult(true);
     onFinished?.(endAt);
+  }
+
+  const [imgBusy, setImgBusy] = useState(false);
+  async function saveImage() {
+    setImgBusy(true); setFinErr("");
+    try { await savePlanImage(localResult ? { ...plan, work_result: localResult } : plan); }
+    catch (e) { setFinErr(e instanceof Error ? e.message : "บันทึกรูปไม่สำเร็จ"); }
+    setImgBusy(false);
   }
 
   async function toggleLogs() {
@@ -248,7 +257,7 @@ export function PlanDetail({
         {(actionError || finErr) && <p className="error" role="alert">{actionError || finErr}</p>}
 
         <div className="modal-actions">
-          {onCopyLink && <button className="btn secondary" onClick={onCopyLink}>คัดลอกลิงก์</button>}
+          <button className="btn secondary" disabled={imgBusy} onClick={() => void saveImage()}>{imgBusy ? "กำลังสร้างรูป..." : "🖼 บันทึกเป็นรูปภาพ"}</button>
           {onCopy && <button className="btn secondary" onClick={onCopy}>คัดลอกแผน</button>}
           {canEdit && <button className="btn secondary" onClick={onEdit}>แก้ไข</button>}
           {canFinish && <button className="btn" disabled={busy || finBusy} onClick={() => void finishNow()}>✅ เสร็จสิ้นงาน</button>}
