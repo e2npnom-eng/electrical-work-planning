@@ -32,7 +32,7 @@ export function Roster({ rows }: { rows: RosterRow[] }) {
             <thead>
               <tr>
                 <th className="c">ลำดับ</th><th className="c">รหัสพนักงาน</th><th className="c">คำนำหน้า</th>
-                <th className="c">ชื่อ</th><th className="c">สกุล</th><th className="c">ตำแหน่ง</th><th className="c">เบอร์</th>
+                <th className="c">ชื่อ</th><th className="c">สกุล</th><th className="c">ตำแหน่ง</th><th className="c">เบอร์</th><th className="c roster-note">หมายเหตุ</th>
               </tr>
             </thead>
             <tbody>
@@ -47,10 +47,11 @@ export function Roster({ rows }: { rows: RosterRow[] }) {
                     <td>{n.last}</td>
                     <td>{fmtPosition(r.position)}</td>
                     <td className="nw">{r.phone ?? ""}</td>
+                    <td className="roster-note"></td>
                   </tr>
                 );
               })}
-              {rows.length === 0 && <tr><td colSpan={7} className="c">ไม่พบรายชื่อ</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={8} className="c">ไม่พบรายชื่อ</td></tr>}
             </tbody>
           </table>
         </div>
