@@ -41,7 +41,6 @@ export function fileName(r: Pick<ReportInput, "from" | "to" | "period">) {
 
 function setup(ws: Worksheet, ncols: number, r: ReportInput, sheetTitle: string) {
   ws.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 } };
-  ws.views = [{ showGridLines: false }];
   const lines: [string, number, boolean][] = [
     ["การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม", 14, true],
     [sheetTitle, 12, true],
@@ -101,7 +100,7 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
     stateOf(p), p.approver?.full_name ?? "-", outcomeOf(p), p.work_result?.summary ?? "", p.work_result?.issues ?? "", p.outage ? "มี" : "-"
   ], [{ horizontal: "center" }, undefined, { horizontal: "center" }, undefined, { horizontal: "center" }]));
   widths(list, [7, 14, 8, 14, 8, 38, 18, 28, 22, 34, 18, 14, 22, 16, 30, 26, 8]);
-  list.views = [{ state: "frozen", ySplit: 5, showGridLines: false }];
+  list.views = [{ state: "frozen", ySplit: 5 }];
   const last = Math.max(6, 5 + plans.length);
   list.autoFilter = { from: { row: 5, column: 1 }, to: { row: last, column: LH.length } };
   list.pageSetup.printTitlesRow = "5:5";
@@ -145,9 +144,10 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
 
   // ช่องลงนาม
   const sg = hr + rows.length + 5;
-  const dots = "." .repeat(44);
+  // จำนวนจุดต่างกันเพื่อให้ปลายเส้นประของทุกบรรทัดตรงกัน (ตัวอักษรนำหน้ากว้างไม่เท่ากัน)
+  const dl = (n: number) => ".".repeat(n);
   const block = (c1: number, c2: number, role: string) => {
-    [`ลงชื่อ ${dots}`, `( ${dots} )`, `ตำแหน่ง ${dots}`, role, "วันที่ ........../........../.........."].forEach((t, i) => {
+    [`ลงชื่อ ${dl(48)}`, `( ${dl(51)} )`, `ตำแหน่ง ${dl(44)}`, role, "วันที่ ........../........../.........."].forEach((t, i) => {
       sum.mergeCells(sg + i, c1, sg + i, c2);
       const c = sum.getCell(sg + i, c1);
       c.value = t; c.font = FONT; c.alignment = { horizontal: "center", vertical: "middle" };
@@ -170,7 +170,7 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
   });
   if (!outs.length) body(wo, 6, ["", "ไม่มีแผนดับไฟในช่วงนี้"]);
   widths(wo, [7, 14, 9, 9, 14, 32, 14, 20, 14, 40, 26]);
-  wo.views = [{ state: "frozen", ySplit: 5, showGridLines: false }];
+  wo.views = [{ state: "frozen", ySplit: 5 }];
 
   // ---------- ผลการปฏิบัติงาน ----------
   const res = active.filter(p => p.work_result);
@@ -188,7 +188,7 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
   });
   if (!res.length) body(wr, 6, ["", "ยังไม่มีการบันทึกผลในช่วงนี้"]);
   widths(wr, [7, 38, 22, 28, 28, 16, 34, 28, 22, 18]);
-  wr.views = [{ state: "frozen", ySplit: 5, showGridLines: false }];
+  wr.views = [{ state: "frozen", ySplit: 5 }];
 
   // ---------- ตามประเภทงาน ----------
   const wt = wb.addWorksheet("ตามประเภทงาน");
@@ -221,7 +221,7 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
       wp.getCell(row, 5).value = { formula: `C${row}+D${row}`, result: x.ctl + x.mem };
     });
     widths(wp, [16, 34, 18, 14, 14]);
-    wp.views = [{ state: "frozen", ySplit: 5, showGridLines: false }];
+    wp.views = [{ state: "frozen", ySplit: 5 }];
   }
 
   // ---------- การใช้รถ ----------
@@ -254,7 +254,7 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
   wd.getCell(6 + n, 2).value = { formula: `SUM(B6:B${5 + n})`, result: total };
   wd.getRow(6 + n).eachCell(c => { c.font = { ...FONT, bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: LILAC } }; });
   widths(wd, [24, 18]);
-  wd.views = [{ state: "frozen", ySplit: 5, showGridLines: false }];
+  wd.views = [{ state: "frozen", ySplit: 5 }];
 
   return wb.xlsx.writeBuffer() as Promise<ArrayBuffer>;
 }
