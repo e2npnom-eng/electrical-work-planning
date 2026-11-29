@@ -54,6 +54,7 @@ export type OutagePlan = {
   feeder: string | null;
   area: string;
   customers: number | null;
+  equipment: "transformer" | "switch_fuse" | "sf6_recloser" | null;
   outage_start: string;
   outage_end: string;
   notified: boolean;
