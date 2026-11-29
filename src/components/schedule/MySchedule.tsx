@@ -7,6 +7,7 @@ import { PersonPicker } from "@/components/ui/PersonPicker";
 import { PLAN_SELECT, approvalOf, byEmployeeCode, canViewAll, sortedMembers, fmtDate, fmtTime } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
+import { fmtPosition } from "@/lib/roster";
 
 export function MySchedule({ profile }: { profile: EmployeeProfile }) {
   const supabase = useMemo(() => createClient(), []);
@@ -122,7 +123,7 @@ export function MySchedule({ profile }: { profile: EmployeeProfile }) {
               <PersonPicker id="sc-emp" ariaLabel="เลือกพนักงาน" value={empId} onChange={setEmpId} options={[
                 { value: profile.id, label: profile.full_name, sub: `${profile.employee_code} · ฉัน`, pinned: true },
                 ...(profile.role === "admin" ? [{ value: "all", label: "ทุกคน (ทั้งทีม)", sub: "ดูตารางงานรวมทั้งทีม", pinned: true }] : []),
-                ...people.filter(p => p.id !== profile.id).map(p => ({ value: p.id, label: p.full_name, sub: `${p.employee_code}${p.position ? ` · ${p.position}` : ""}` }))
+                ...people.filter(p => p.id !== profile.id).map(p => ({ value: p.id, label: p.full_name, sub: `${p.employee_code}${p.position ? ` · ${fmtPosition(p.position)}` : ""}` }))
               ]} />
             ) : (
               <input id="sc-emp" readOnly value={`${profile.full_name} (${profile.employee_code})`} />
