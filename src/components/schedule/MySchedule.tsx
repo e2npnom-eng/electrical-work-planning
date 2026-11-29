@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { PlanDetail } from "@/components/plans/PlanDetail";
 import { PersonPicker } from "@/components/ui/PersonPicker";
-import { PLAN_SELECT, approvalOf, byEmployeeCode, canViewAll, fmtDate, fmtTime } from "@/lib/plan-meta";
+import { PLAN_SELECT, approvalOf, byEmployeeCode, canViewAll, sortedMembers, fmtDate, fmtTime } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
 
@@ -195,7 +195,7 @@ export function MySchedule({ profile }: { profile: EmployeeProfile }) {
           <div className="sched-cards no-print">
             {shown.length === 0 && <p className="muted" style={{ textAlign: "center", padding: 20 }}>ไม่มีแผนงานในช่วงเวลานี้</p>}
             {shown.map(({ plan, no }) => {
-              const team = (plan.work_plan_members ?? []).map(m => m.employee?.full_name).filter(Boolean).join(", ");
+              const team = sortedMembers(plan).map(m => m.employee!.full_name).join(", ");
               const sameDay = fmtDate(plan.start_at) === fmtDate(plan.end_at);
               const ap = approvalOf(plan);
               return (
@@ -240,7 +240,7 @@ export function MySchedule({ profile }: { profile: EmployeeProfile }) {
                   <tr><td colSpan={10} style={{ textAlign: "center", padding: 28 }} className="muted">ไม่มีแผนงานในช่วงเวลานี้</td></tr>
                 )}
                 {shown.map(({ plan, no }) => {
-                  const team = (plan.work_plan_members ?? []).map(m => m.employee?.full_name).filter(Boolean).join(", ");
+                  const team = sortedMembers(plan).map(m => m.employee!.full_name).join(", ");
                   return (
                     <tr key={plan.id} className={anyPicked && !picked.includes(plan.id) ? "no-print row-dim" : undefined}>
                       <td className="c" style={{ verticalAlign: "top" }}>{String(no).padStart(3, "0")}</td>
