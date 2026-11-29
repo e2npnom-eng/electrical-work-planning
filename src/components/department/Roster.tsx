@@ -1,6 +1,6 @@
 "use client";
 
-import { splitName } from "@/lib/roster";
+import { fmtPosition, splitName } from "@/lib/roster";
 
 export type RosterRow = {
   id: string; employee_code: string; full_name: string; position: string | null; phone: string | null;
@@ -45,7 +45,7 @@ export function Roster({ rows }: { rows: RosterRow[] }) {
                     <td>{n.prefix}</td>
                     <td>{n.first}</td>
                     <td>{n.last}</td>
-                    <td>{r.position ?? ""}</td>
+                    <td>{fmtPosition(r.position)}</td>
                     <td className="nw">{r.phone ?? ""}</td>
                   </tr>
                 );
