@@ -16,11 +16,11 @@ const toLocal = (iso: string | null | undefined, fallback: string) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-export function ResultSection({ plan, profile, supabase, onSaved }: {
-  plan: WorkPlan; profile: EmployeeProfile; supabase: Supa; onSaved: (r: WorkResult) => void;
+export function ResultSection({ plan, profile, supabase, onSaved, startOpen }: {
+  plan: WorkPlan; profile: EmployeeProfile; supabase: Supa; onSaved: (r: WorkResult) => void; startOpen?: boolean;
 }) {
   const res = plan.work_result ?? null;
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(Boolean(startOpen) && !plan.work_result);
   const [outcome, setOutcome] = useState<Outcome>(res?.outcome ?? "completed");
   const [summary, setSummary] = useState(res?.summary ?? "");
   const [issues, setIssues] = useState(res?.issues ?? "");

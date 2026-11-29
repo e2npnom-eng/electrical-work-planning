@@ -27,6 +27,7 @@ type Props = {
   plan: WorkPlan; profile: EmployeeProfile; canEdit: boolean; canDelete: boolean;
   onClose: () => void; onEdit: () => void; onDelete: () => void;
   onResultSaved?: (r: WorkResult) => void;
+  onFinished?: (endAt: string) => void;
   onCopy?: () => void; onCopyLink?: () => void;
   onSubmit?: () => void; onApprove?: () => void; onReturn?: (note: string) => void;
   onCancelRequest?: (reason: string) => void; onCancelWithdraw?: () => void;
@@ -47,12 +48,17 @@ function Linkified({ text }: { text: string }) {
 }
 
 export function PlanDetail({
-  plan, profile, canEdit, canDelete, onClose, onEdit, onDelete,
-  onCopy, onCopyLink, onResultSaved, onSubmit, onApprove, onReturn, busy, actionError,
+  plan: planProp, profile, canEdit, canDelete, onClose, onEdit, onDelete,
+  onCopy, onCopyLink, onResultSaved, onFinished, onSubmit, onApprove, onReturn, busy, actionError,
   onCancelRequest, onCancelWithdraw, onCancelApprove, onCancelReject, onCancelNow
 }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const [localResult, setLocalResult] = useState<WorkResult | null>(null);
+  const [fin, setFin] = useState<string | null>(null);
+  const [finBusy, setFinBusy] = useState(false);
+  const [finErr, setFinErr] = useState("");
+  const [openResult, setOpenResult] = useState(false);
+  const plan: WorkPlan = fin ? { ...planProp, status: "completed", end_at: fin } : planProp;
   const [returning, setReturning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -73,6 +79,26 @@ export function PlanDetail({
   const canCancelNow = Boolean(onCancelNow) && isAdmin && !cancelled && !hasRequest;
   const canSubmit = onSubmit && (plan.created_by === profile.id || isAdmin) &&
     (plan.approval_status === "draft" || plan.approval_status === "returned");
+
+  const completed = plan.status === "completed";
+  const canFinish = !cancelled && !completed && plan.approval_status === "approved" && !hasRequest &&
+    new Date(plan.start_at).getTime() <= Date.now() &&
+    (isAdmin || plan.created_by === profile.id || plan.controller_id === profile.id);
+
+  async function finishNow() {
+    const early = new Date(plan.end_at).getTime() > Date.now();
+    const msg = early
+      ? `ยืนยันเสร็จสิ้นงาน "${plan.title}" ตอนนี้ใช่หรือไม่?\n\nเวลาสิ้นสุดจะถูกเปลี่ยนเป็นเวลาปัจจุบัน และรถ/ทีมงานจะว่างตั้งแต่เวลานี้`
+      : `ยืนยันเสร็จสิ้นงาน "${plan.title}" ใช่หรือไม่?`;
+    if (!window.confirm(msg)) return;
+    setFinBusy(true); setFinErr("");
+    const { data, error } = await supabase.rpc("finish_plan", { p_id: plan.id });
+    setFinBusy(false);
+    if (error) { setFinErr(error.message); return; }
+    const endAt = typeof data === "string" ? data : new Date().toISOString();
+    setFin(endAt); setOpenResult(true);
+    onFinished?.(endAt);
+  }
 
   async function toggleLogs() {
     const next = !showLogs;
@@ -100,6 +126,7 @@ export function PlanDetail({
           <div>
             <span className="badge" style={{ background: ap.bg, color: ap.fg }}>{ap.label}</span>{" "}
             {cancelled && <span className="badge s-cancelled">ยกเลิกแล้ว</span>}
+            {completed && <span className="badge" style={{ background: "#DDF3E4", color: "#17653A" }}>✅ เสร็จสิ้นแล้ว</span>}
             <h2>{typeIcon(plan.work_type)} {plan.title}</h2>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="ปิด">
@@ -170,7 +197,7 @@ export function PlanDetail({
           </section>
         )}
 
-        <ResultSection key={(plan.work_result?.recorded_at ?? "") + (localResult?.recorded_at ?? "")}
+        <ResultSection key={(plan.work_result?.recorded_at ?? "") + (localResult?.recorded_at ?? "") + (openResult ? "o" : "")} startOpen={openResult}
           plan={localResult ? { ...plan, work_result: localResult } : plan} profile={profile} supabase={supabase}
           onSaved={r => { setLocalResult(r); onResultSaved?.(r); }} />
 
@@ -218,12 +245,13 @@ export function PlanDetail({
         {!isAdmin && isOwner && past && !cancelled && plan.approval_status !== "draft" && (
           <p className="muted" style={{ fontSize: 13, margin: "12px 0 0" }}>งานผ่านไปแล้ว ไม่สามารถขอยกเลิกได้ หากจำเป็นให้ติดต่อผู้ดูแลระบบ</p>
         )}
-        {actionError && <p className="error" role="alert">{actionError}</p>}
+        {(actionError || finErr) && <p className="error" role="alert">{actionError || finErr}</p>}
 
         <div className="modal-actions">
           {onCopyLink && <button className="btn secondary" onClick={onCopyLink}>คัดลอกลิงก์</button>}
           {onCopy && <button className="btn secondary" onClick={onCopy}>คัดลอกแผน</button>}
           {canEdit && <button className="btn secondary" onClick={onEdit}>แก้ไข</button>}
+          {canFinish && <button className="btn" disabled={busy || finBusy} onClick={() => void finishNow()}>✅ เสร็จสิ้นงาน</button>}
           {canSubmit && <button className="btn" disabled={busy} onClick={onSubmit}>ส่งขออนุมัติ</button>}
           {isAdmin && onApprove && plan.approval_status !== "approved" && (
             <button className="btn" disabled={busy} onClick={onApprove}>อนุมัติ</button>
