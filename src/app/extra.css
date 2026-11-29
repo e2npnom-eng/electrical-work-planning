@@ -1267,3 +1267,13 @@
   .outage-view-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
   .outage-view .facts { margin-bottom: 0; }
 }
+
+/* ===== ซิงก์ปฏิทิน ===== */
+@media screen {
+  .calsync-body { margin-top: 14px; display: grid; gap: 12px; }
+  .calsync-url { display: flex; gap: 8px; min-width: 0; }
+  .calsync-url input { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+  .calsync-help { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+  .calsync .chips a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+}
+@media screen and (max-width: 560px) { .calsync-url { flex-direction: column; } }
