@@ -1277,3 +1277,11 @@
   .calsync .chips a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 }
 @media screen and (max-width: 560px) { .calsync-url { flex-direction: column; } }
+
+/* ทีมงานในหน้ารายละเอียด: 3 คอลัมน์เท่ากัน เรียงตรง */
+@media screen {
+  .chips.team-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .chips.team-grid .person { min-width: 0; width: 100%; box-sizing: border-box; }
+  .chips.team-grid .person b { flex: none; }
+}
+@media screen and (max-width: 560px) { .chips.team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
