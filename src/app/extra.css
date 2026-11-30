@@ -1376,3 +1376,22 @@
   main.page.roster-page .page-head > div:first-child { min-width: 0; flex: 1 1 auto; }
   main.page.roster-page .page-head .head-actions { flex: 0 0 auto; width: auto; margin: 0; }
 }
+
+/* รายชื่อแผนก: ติ๊กเลือกพิมพ์ */
+.print-only-inline { display: none; }
+@media print { .print-only-inline { display: inline; } }
+.roster-table .pick-col { width: 44px; padding-left: 2px; padding-right: 2px; }
+.roster-table .roster-pickall { flex-direction: column; gap: 2px; font-size: 11px; }
+.roster-table tr.row-dim { opacity: .45; }
+@media screen and (min-width: 701px) {
+  .roster-sheet .roster-table th.roster-note, .roster-sheet .roster-table td.roster-note { min-width: 24px; }
+}
+
+/* รายชื่อแผนก: ตอนพิมพ์ — พอดี A4 แนวตั้ง ไม่ตัดบรรทัด ไม่มีช่องติ๊ก */
+@media print {
+  .roster-page { padding: 10mm 8mm 12mm !important; }
+  .roster-table .pick-col, .roster-table th.pick-col, .roster-table td.pick-col { display: none !important; }
+  .roster-sheet .roster-table { width: 100%; font-size: 11px; table-layout: auto; }
+  .roster-sheet .roster-table th, .roster-sheet .roster-table td { white-space: nowrap !important; padding: 2.5px 4px; }
+  .roster-sheet .roster-table th.roster-note, .roster-sheet .roster-table td.roster-note { width: auto; min-width: 16mm; }
+}
