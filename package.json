@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "web-push": "^3.6.7",
     "html-to-image": "^1.11.13",
     "exceljs": "^4.4.0",
     "@fullcalendar/core": "^6.1.19",
