@@ -1417,3 +1417,10 @@
 .install-body { display: flex; gap: 18px; align-items: center; margin-top: 12px; }
 .install-qr { width: 160px; height: 160px; flex: none; border: 1px solid var(--line, #e6e0f0); border-radius: 12px; padding: 6px; background: #fff; }
 @media (max-width: 700px) { .install-body { flex-direction: column; align-items: flex-start; } .install-qr { display: none; } }
+
+/* ช่องเลือกผู้ควบคุมงาน: ชื่ออยู่บรรทัดเดียว ตัดด้วย ... ถ้ายาวเกิน */
+.pp-cur { flex-direction: column; align-items: flex-start; gap: 0; flex: 1 1 auto; text-align: left; }
+.pp-cur-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-cur small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.pf-picker .pp-btn { min-height: 52px; }
+@media (max-width: 700px) { .two-col > .field:first-child:has(.pf-picker) { grid-column: 1 / -1; } }
