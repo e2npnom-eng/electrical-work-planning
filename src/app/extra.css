@@ -1398,3 +1398,4 @@
 
 .roster-tip { margin: 8px 0 0; }
 @media (max-width: 700px) { .roster-tip { align-items: flex-start; } }
+@media screen and (min-width: 701px) { .roster-tip span { white-space: nowrap; } }
