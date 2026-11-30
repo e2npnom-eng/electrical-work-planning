@@ -233,7 +233,7 @@ export function Dashboard({ profile }: { profile: EmployeeProfile }) {
           <h2>⚡ แผนดับไฟที่กำลังจะมาถึง</h2>
           <p className="muted db-sub">
             {outages.length === 0 ? "ยังไม่มีแผนดับไฟ"
-              : `${outages.length} รายการ${outUnnotified ? ` · ยังไม่แจ้งผู้ใช้ไฟ ${outUnnotified} รายการ` : ""}`}
+              : `${outages.length} รายการ${outUnnotified ? ` · ยังไม่ทำประกาศ ${outUnnotified} รายการ` : ""}`}
           </p>
           {outages.length > 0 && (
             <ul className="db-upcoming">
@@ -242,7 +242,7 @@ export function Dashboard({ profile }: { profile: EmployeeProfile }) {
                   <span className="db-when"><b>{fmtDate(p.outage!.outage_start)}</b><small>{fmtTime(p.outage!.outage_start)}–{fmtTime(p.outage!.outage_end)} น.</small></span>
                   <span className="db-what"><b>{p.outage!.area}</b><small>{p.title}{p.outage!.equipment ? ` · ${equipmentLabel(p.outage!.equipment)}` : ""}</small></span>
                   <span className="badge" style={p.outage!.notified ? { margin: 0, background: "#CFEFEA", color: "#0B4F49" } : { margin: 0, background: "#FCE6BC", color: "#6B4200" }}>
-                    {p.outage!.notified ? "แจ้งแล้ว" : "ยังไม่แจ้ง"}</span>
+                    {p.outage!.notified ? "ประกาศแล้ว" : "ยังไม่ประกาศ"}</span>
                 </li>
               ))}
             </ul>
