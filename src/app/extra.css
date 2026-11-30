@@ -1395,3 +1395,6 @@
   .roster-sheet .roster-table th, .roster-sheet .roster-table td { white-space: nowrap !important; padding: 2.5px 4px; }
   .roster-sheet .roster-table th.roster-note, .roster-sheet .roster-table td.roster-note { width: auto; min-width: 16mm; }
 }
+
+.roster-tip { margin: 8px 0 0; }
+@media (max-width: 700px) { .roster-tip { align-items: flex-start; } }
