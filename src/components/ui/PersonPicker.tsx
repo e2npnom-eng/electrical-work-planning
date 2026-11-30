@@ -65,7 +65,7 @@ export function PersonPicker({ value, onChange, options, id, ariaLabel, classNam
     <div className={`pp${className ? ` ${className}` : ""}`} ref={root}>
       <button type="button" id={id} className="pp-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel}
         onClick={() => setOpen(o => !o)}>
-        <span className="pp-cur">{current ? current.label : "เลือกพนักงาน"}{current?.sub && <small>{current.sub}</small>}</span>
+        <span className="pp-cur"><span className="pp-cur-name">{current ? current.label : "เลือกพนักงาน"}</span>{current?.sub && <small>{current.sub}</small>}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
