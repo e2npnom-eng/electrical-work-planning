@@ -14,7 +14,7 @@ const svgProps = {
   strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true
 };
 
-const NAV: { href: string; label: string; icon: ReactNode }[] = [
+export const NAV: { href: string; label: string; icon: ReactNode }[] = [
   {
     href: "/calendar", label: "ปฏิทินแผนงาน",
     icon: <svg {...svgProps}><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
