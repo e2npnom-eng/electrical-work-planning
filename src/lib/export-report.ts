@@ -160,12 +160,12 @@ export async function buildReport(r: ReportInput): Promise<ArrayBuffer> {
   // ---------- แผนดับไฟ ----------
   const outs = active.filter(p => p.outage);
   const wo = wb.addWorksheet("แผนดับไฟ");
-  const OH = ["ลำดับ", "วันที่ดับไฟ", "ดับไฟ", "ไฟกลับ", "ระยะเวลา (ชม.)", "พื้นที่", "ฟีดเดอร์", "ประเภทอุปกรณ์", "แจ้งผู้ใช้ไฟ", "งานที่เกี่ยวข้อง", "หมายเหตุ"];
+  const OH = ["ลำดับ", "วันที่ดับไฟ", "เริ่มดับไฟ", "จ่ายไฟกลับ", "ระยะเวลา (ชม.)", "พื้นที่", "ฟีดเดอร์", "ประเภทอุปกรณ์", "ทำประกาศดับไฟ", "งานที่เกี่ยวข้อง", "หมายเหตุ"];
   setup(wo, OH.length, r, "แผนดับไฟ");
   tableHeader(wo, 5, OH);
   [...outs].sort((a, b) => a.outage!.outage_start.localeCompare(b.outage!.outage_start)).forEach((p, i) => {
     const o = p.outage!;
-    body(wo, 6 + i, [i + 1, thDate(o.outage_start), thTime(o.outage_start), thTime(o.outage_end), hours(o.outage_start, o.outage_end), o.area, o.feeder ?? "-", equipmentLabel(o.equipment) || "-", o.notified ? "แจ้งแล้ว" : "ยังไม่แจ้ง", p.title, o.note ?? ""],
+    body(wo, 6 + i, [i + 1, thDate(o.outage_start), thTime(o.outage_start), thTime(o.outage_end), hours(o.outage_start, o.outage_end), o.area, o.feeder ?? "-", equipmentLabel(o.equipment) || "-", o.notified ? "ประกาศแล้ว" : "ยังไม่ประกาศ", p.title, o.note ?? ""],
       [{ horizontal: "center" }, undefined, { horizontal: "center" }, { horizontal: "center" }, { horizontal: "center" }]);
   });
   if (!outs.length) body(wo, 6, ["", "ไม่มีแผนดับไฟในช่วงนี้"]);
