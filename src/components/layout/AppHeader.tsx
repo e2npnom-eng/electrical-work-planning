@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_LABELS } from "@/lib/plan-meta";
+import { PwaRegister } from "@/components/pwa/PwaRegister";
 import type { EmployeeProfile } from "@/types/employee";
 
 const svgProps = {
@@ -70,6 +71,7 @@ export function AppHeader({ profile }: { profile: EmployeeProfile }) {
   }
 
   return (
+    <><PwaRegister />
     <aside className={`sidebar${collapsed ? " collapsed" : ""}`}>
       <button className="sb-toggle" onClick={toggle} aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
@@ -125,6 +127,6 @@ export function AppHeader({ profile }: { profile: EmployeeProfile }) {
           <span className="sb-label">ออกจากระบบ</span>
         </button>
       </div>
-    </aside>
+    </aside></>
   );
 }
