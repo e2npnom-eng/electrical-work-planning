@@ -1424,3 +1424,19 @@
 .pp-cur small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
 .pf-picker .pp-btn { min-height: 52px; }
 @media (max-width: 700px) { .two-col > .field:first-child:has(.pf-picker) { grid-column: 1 / -1; } }
+
+/* หน้าบัญชีของฉัน: การ์ดรองให้เล็กลง (ข้อมูลส่วนตัวเป็นหลัก) */
+.profile-extra .profile-card { padding: 10px 16px; margin-bottom: 10px; border-radius: 14px; }
+.profile-extra .security-row { gap: 12px; }
+.profile-extra .security-ico { width: 36px; height: 36px; font-size: 17px; border-radius: 10px; }
+.profile-extra .security-text { min-width: 150px; }
+.profile-extra .security-text h3 { font-size: 15px; margin: 0; }
+.profile-extra .security-text p { font-size: 12.5px; line-height: 1.4; }
+.profile-extra .security-row .btn { min-height: 36px; height: 36px; padding: 0 14px; font-size: 13.5px; }
+.profile-extra .install-qr { width: 130px; height: 130px; }
+.profile-extra .calsync-help { font-size: 12.5px; }
+details.fold > summary { list-style: none; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+.fold-chev { color: var(--muted); font-size: 16px; transition: transform .15s; }
+details.fold[open] .fold-chev { transform: rotate(180deg); }
+details.fold[open] > summary { margin-bottom: 4px; }
