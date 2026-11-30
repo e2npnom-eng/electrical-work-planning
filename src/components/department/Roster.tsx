@@ -23,8 +23,9 @@ export function Roster({ rows }: { rows: RosterRow[] }) {
           <p className="muted roster-sub" style={{ margin: 0 }}>
             พนักงานในแผนก {rows.length} คน · ข้อมูลตามหน้า &ldquo;ข้อมูลส่วนตัว&rdquo; (ช่องที่ยังไม่กรอกจะเว้นว่าง)
           </p>
-          <p className="muted roster-sub" style={{ margin: "2px 0 0" }}>
-            พิมพ์ {printCount} คน{anyPicked ? " (เฉพาะที่ติ๊ก)" : " (ทั้งหมด)"} · ติ๊กช่อง “พิมพ์” ท้ายแถวเพื่อเลือกเฉพาะบางคน ไม่ติ๊ก = พิมพ์ทั้งหมด
+          <p className="sched-tip roster-tip">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+            <span>พิมพ์ {printCount} คน{anyPicked ? " (เฉพาะที่ติ๊ก)" : " (ทั้งหมด)"} · ส่งออก PDF: เลือกเครื่องพิมพ์เป็น &ldquo;บันทึกเป็น PDF&rdquo; · พิมพ์เฉพาะบางคน: ติ๊กช่อง &ldquo;พิมพ์&rdquo; ท้ายแถว (ไม่ติ๊ก = พิมพ์ทั้งหมด)</span>
           </p>
         </div>
         <div className="head-actions">
