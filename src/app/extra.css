@@ -1399,3 +1399,15 @@
 .roster-tip { margin: 8px 0 0; }
 @media (max-width: 700px) { .roster-tip { align-items: flex-start; } }
 @media screen and (min-width: 701px) { .roster-tip span { white-space: nowrap; } }
+
+/* ไอคอนกระดิ่งในการ์ดรออนุมัติ: มุมมนบนโทรศัพท์ */
+.bell .stat-ico { display: inline-flex; align-items: center; justify-content: center; border-radius: 18px; }
+@media (max-width: 700px) {
+  .bell .stat-ico { width: 52px; height: 52px; font-size: 26px; border-radius: 16px; }
+  .bell-count { top: -8px; right: -8px; min-width: 28px; height: 28px; font-size: 16px; padding: 0 6px; }
+}
+/* ดูรูปแผนงานเพื่อกดค้างบันทึก (โทรศัพท์) */
+.img-preview { position: fixed; inset: 0; z-index: 100; background: rgba(20, 12, 40, .94); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px; overflow: auto; }
+.img-preview p { color: #fff; margin: 0; font-size: 14px; text-align: center; }
+.img-preview img { max-width: 100%; height: auto; background: #fff; border-radius: 8px; }
+.img-preview-actions { display: flex; gap: 10px; position: sticky; bottom: 0; padding: 8px 0 4px; }
