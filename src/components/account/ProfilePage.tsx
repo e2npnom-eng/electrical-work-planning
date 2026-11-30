@@ -5,6 +5,8 @@ import type { FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_LABELS } from "@/lib/plan-meta";
 import { CalendarSync } from "@/components/account/CalendarSync";
+import { InstallApp } from "@/components/account/InstallApp";
+import { PushSettings } from "@/components/account/PushSettings";
 import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 import type { EmployeeProfile } from "@/types/employee";
 import { fmtPosition } from "@/lib/roster";
@@ -121,6 +123,8 @@ export function ProfilePage({ profile, extra }: { profile: EmployeeProfile; extr
         )}
       </section>
 
+      <PushSettings />
+      <InstallApp />
       <CalendarSync />
     </div>
   );
