@@ -196,12 +196,12 @@ export function PlanDetail({
         {plan.outage && (
           <section className="outage-view" aria-label="แผนดับไฟ">
             <div className="outage-view-head"><b>⚡ แผนดับไฟ</b>
-              <span className={`result-badge ${plan.outage.notified ? "r-completed" : "r-partial"}`}>{plan.outage.notified ? "แจ้งผู้ใช้ไฟแล้ว" : "ยังไม่ได้แจ้งผู้ใช้ไฟ"}</span></div>
+              <span className={`result-badge ${plan.outage.notified ? "r-completed" : "r-partial"}`}>{plan.outage.notified ? "ทำประกาศดับไฟแล้ว" : "ยังไม่ได้ทำประกาศดับไฟ"}</span></div>
             <dl className="facts">
               <div><dt>พื้นที่</dt><dd>{plan.outage.area}</dd></div>
               <div><dt>ฟีดเดอร์</dt><dd>{plan.outage.feeder || "-"}</dd></div>
-              <div><dt>ดับไฟ</dt><dd>{fmtDateTime(plan.outage.outage_start)}</dd></div>
-              <div><dt>ไฟกลับ</dt><dd>{fmtDateTime(plan.outage.outage_end)}</dd></div>
+              <div><dt>เริ่มดับไฟ</dt><dd>{fmtDateTime(plan.outage.outage_start)}</dd></div>
+              <div><dt>จ่ายไฟกลับ</dt><dd>{fmtDateTime(plan.outage.outage_end)}</dd></div>
               <div><dt>ประเภทอุปกรณ์</dt><dd>{equipmentLabel(plan.outage.equipment) || "-"}</dd></div>
               {plan.outage.note && <div><dt>หมายเหตุ</dt><dd>{plan.outage.note}</dd></div>}
             </dl>

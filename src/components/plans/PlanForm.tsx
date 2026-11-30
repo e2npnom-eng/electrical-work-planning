@@ -162,7 +162,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
     if (new Date(endAt) <= new Date(startAt)) { setError("เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มต้น"); return; }
     if (outOn) {
       if (!outArea.trim()) { setError("กรุณาระบุพื้นที่ที่ไฟดับ"); return; }
-      if (!outStart || !outEnd || new Date(outEnd) <= new Date(outStart)) { setError("เวลาไฟกลับต้องอยู่หลังเวลาดับไฟ"); return; }
+      if (!outStart || !outEnd || new Date(outEnd) <= new Date(outStart)) { setError("เวลาจ่ายไฟกลับต้องอยู่หลังเวลาเริ่มดับไฟ"); return; }
     }
     setSaving(true);
     const base = {
@@ -439,12 +439,12 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
                     </select></div>
                 </div>
                 <div className="outage-row">
-                  <div className="field"><label htmlFor="of-start">ดับไฟ</label><DateTime24 id="of-start" value={outStart} onChange={setOutStart} required /></div>
-                  <div className="field"><label htmlFor="of-end">ไฟกลับ</label><DateTime24 id="of-end" value={outEnd} onChange={setOutEnd} required /></div>
+                  <div className="field"><label htmlFor="of-start">เริ่มดับไฟ</label><DateTime24 id="of-start" value={outStart} onChange={setOutStart} required /></div>
+                  <div className="field"><label htmlFor="of-end">จ่ายไฟกลับ</label><DateTime24 id="of-end" value={outEnd} onChange={setOutEnd} required /></div>
                 </div>
                 <label className="outage-toggle">
                   <input type="checkbox" checked={outNotified} onChange={e => setOutNotified(e.target.checked)} />
-                  <span>แจ้งผู้ใช้ไฟแล้ว</span>
+                  <span>ทำประกาศดับไฟแล้ว</span>
                 </label>
                 <div className="field"><label htmlFor="of-note">หมายเหตุ</label>
                   <input id="of-note" value={outNote} onChange={e => setOutNote(e.target.value)} /></div>
