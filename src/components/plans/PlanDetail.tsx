@@ -6,7 +6,7 @@ import { approvalOf, equipmentLabel, sortedMembers, expiryLabel, expiryOf, fmtDa
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan, WorkResult } from "@/types/plan";
 import { ResultSection } from "./ResultSection";
-import { savePlanImage } from "@/lib/plan-image";
+import { downloadBlob, savePlanImage } from "@/lib/plan-image";
 
 type Log = {
   id: number; action: string; actor_name: string | null;
@@ -102,10 +102,11 @@ export function PlanDetail({
   }
 
   const [imgBusy, setImgBusy] = useState(false);
+  const [preview, setPreview] = useState<{ previewUrl: string; name: string; blob: Blob } | null>(null);
   const modalRef = useRef<HTMLElement>(null);
   async function saveImage() {
     setImgBusy(true); setFinErr("");
-    try { if (modalRef.current) await savePlanImage(modalRef.current, plan.title, plan.start_at); }
+    try { if (modalRef.current) { const r = await savePlanImage(modalRef.current, plan.title, plan.start_at); if (r) setPreview(r); } }
     catch (e) { setFinErr(e instanceof Error ? e.message : "บันทึกรูปไม่สำเร็จ"); }
     setImgBusy(false);
   }
@@ -257,6 +258,18 @@ export function PlanDetail({
           <p className="muted" style={{ fontSize: 13, margin: "12px 0 0" }}>งานผ่านไปแล้ว ไม่สามารถขอยกเลิกได้ หากจำเป็นให้ติดต่อผู้ดูแลระบบ</p>
         )}
         {(actionError || finErr) && <p className="error" role="alert">{actionError || finErr}</p>}
+
+        {preview && (
+          <div className="img-preview" role="dialog" aria-modal="true" aria-label="รูปแผนงาน">
+            <p>กดค้างที่รูป แล้วเลือก “บันทึกรูปภาพ” เพื่อเก็บลงแกลเลอรี</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={preview.previewUrl} alt={preview.name} />
+            <div className="img-preview-actions">
+              <button type="button" className="btn secondary" onClick={() => downloadBlob(preview.blob, preview.name)}>ดาวน์โหลดไฟล์</button>
+              <button type="button" className="btn" onClick={() => { URL.revokeObjectURL(preview.previewUrl); setPreview(null); }}>ปิด</button>
+            </div>
+          </div>
+        )}
 
         <div className="modal-actions no-img">
           <button className="btn secondary" disabled={imgBusy} onClick={() => void saveImage()}>{imgBusy ? "กำลังสร้างรูป..." : "🖼 บันทึกเป็นรูปภาพ"}</button>
