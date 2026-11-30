@@ -105,6 +105,7 @@ export function ProfilePage({ profile, extra }: { profile: EmployeeProfile; extr
         )}
       </section>
 
+      <div className="profile-extra">
       <section className="panel profile-card">
         <div className="security-row">
           <span className="security-ico" aria-hidden="true">🔒</span>
@@ -126,6 +127,7 @@ export function ProfilePage({ profile, extra }: { profile: EmployeeProfile; extr
       <PushSettings />
       <InstallApp />
       <CalendarSync />
+      </div>
     </div>
   );
 }

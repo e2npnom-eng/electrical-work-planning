@@ -36,7 +36,7 @@ export function CalendarSync() {
         <span className="security-ico" aria-hidden="true">📅</span>
         <div className="security-text">
           <h3>ซิงก์เข้าปฏิทินในเครื่อง (Google Calendar)</h3>
-          <p className="muted">แสดงงานที่คุณเป็นผู้ควบคุมหรือทีมงาน (อนุมัติแล้ว/รออนุมัติ) ในปฏิทินของมือถือและคอมพิวเตอร์</p>
+          <p className="muted">แสดงงานของคุณในปฏิทินมือถือและคอมพิวเตอร์</p>
         </div>
         {!token && <button className="btn secondary" disabled={busy} onClick={() => void load(false)}>{busy ? "กำลังสร้าง..." : "สร้างลิงก์ปฏิทิน"}</button>}
       </div>

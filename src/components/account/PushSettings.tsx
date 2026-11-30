@@ -78,7 +78,7 @@ export function PushSettings() {
         <span className="security-ico" aria-hidden="true">🔔</span>
         <div className="security-text">
           <h3>การแจ้งเตือนบนโทรศัพท์</h3>
-          <p className="muted">แจ้งเมื่อมีแผนรออนุมัติ (แอดมิน) · แผนของคุณอนุมัติ/ถูกส่งกลับ · มีงานใหม่ของคุณ · เตือนงานเช้าวันนั้น เวลา 07:00</p>
+          <p className="muted">แผนรออนุมัติ · อนุมัติ/ส่งกลับ · งานใหม่ของคุณ · เตือนเช้า 07:00</p>
         </div>
         {state === "off" && <button className="btn" disabled={busy} onClick={() => void enable()}>{busy ? "กำลังเปิด..." : "เปิดการแจ้งเตือน"}</button>}
         {state === "on" && <button className="btn secondary" disabled={busy} onClick={() => void disable()}>ปิดการแจ้งเตือน</button>}
