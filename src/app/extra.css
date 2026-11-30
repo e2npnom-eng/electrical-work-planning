@@ -1366,3 +1366,13 @@
 .vm-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .vm-btns .btn { min-height: 34px; height: 34px; padding: 0 12px; font-size: 13px; }
 @media (max-width: 700px) { .vm-add, .vm-list li, .vm-list li:has(> input) { grid-template-columns: 1fr; } .vm-btns { justify-content: flex-start; } }
+
+/* รายชื่อแผนก: หัวเรื่อง/ปุ่มพิมพ์ ให้ชิดขอบซ้าย-ขวาของแผ่น A4 */
+@media screen and (min-width: 701px) {
+  main.page.roster-page .page-head { width: 210mm; max-width: 100%; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+}
+@media screen and (min-width: 701px) {
+  main.page.roster-page .page-head { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  main.page.roster-page .page-head > div:first-child { min-width: 0; flex: 1 1 auto; }
+  main.page.roster-page .page-head .head-actions { flex: 0 0 auto; width: auto; margin: 0; }
+}
