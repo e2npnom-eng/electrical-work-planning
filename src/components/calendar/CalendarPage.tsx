@@ -224,7 +224,7 @@ export function CalendarPage({ profile, initialPlanId }: Props) {
   const vehDay = fromYmd(vehDate);
   const vehDayEnd = new Date(vehDay.getFullYear(), vehDay.getMonth(), vehDay.getDate() + 1);
   const vehicleToday = vehicles.map(v => ({
-    v, uses: vehPlans.filter(p => overlaps(p, vehDay, vehDayEnd)).filter(p => (p.work_plan_vehicles ?? []).some(x => x.vehicle_id === v.id))
+    v, uses: vehPlans.filter(p => p.status !== "completed" && overlaps(p, vehDay, vehDayEnd)).filter(p => (p.work_plan_vehicles ?? []).some(x => x.vehicle_id === v.id))
   }));
   const tomorrowList = scoped(window2).filter(p => overlaps(p, tomorrow, dayAfter));
   const todo = isAdmin
