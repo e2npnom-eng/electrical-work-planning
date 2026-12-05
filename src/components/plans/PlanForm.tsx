@@ -163,6 +163,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
     if (outOn) {
       if (!outArea.trim()) { setError("กรุณาระบุพื้นที่ที่ไฟดับ"); return; }
       if (!outStart || !outEnd || new Date(outEnd) <= new Date(outStart)) { setError("เวลาจ่ายไฟกลับต้องอยู่หลังเวลาเริ่มดับไฟ"); return; }
+      if (approvalTarget === "approved" && !outNotified) { setError("งานนี้มีการดับไฟ ต้องติ๊ก “ทำประกาศดับไฟแล้ว” ก่อนจึงจะอนุมัติได้"); return; }
     }
     setSaving(true);
     const base = {
@@ -170,6 +171,16 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
       work_type: workType, description: description.trim()
     };
     let planIds: string[] = [];
+
+    // แผนดับไฟของแผนเดิม: บันทึกก่อนอัปเดตแผน เพื่อให้กฎ "ต้องทำประกาศก่อนอนุมัติ" เห็นค่าล่าสุด
+    if (plan && outOn) {
+      const { error: oErr } = await supabase.from("outage_plans").upsert([{
+        plan_id: plan.id, feeder: outFeeder.trim() || null, area: outArea.trim(), equipment: outEquip || null,
+        outage_start: new Date(outStart).toISOString(), outage_end: new Date(outEnd).toISOString(),
+        notified: outNotified, note: outNote.trim() || null
+      }], { onConflict: "plan_id" });
+      if (oErr) { setSaving(false); setError(oErr.message); return; }
+    }
 
     if (plan) {
       const patch = { ...base, start_at: new Date(startAt).toISOString(), end_at: new Date(endAt).toISOString(),
@@ -234,7 +245,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
       }
     }
     // แผนดับไฟ (งานซ้ำ: เลื่อนเวลาดับไฟตามวันของแต่ละรอบ)
-    if (outOn) {
+    if (outOn && !plan) {
       const baseStart = new Date(startAt).getTime();
       const rows = planIds.map((id, i) => {
         const shift = plan ? 0 : (repeat === "none" ? 0 : shiftDate(new Date(startAt), repeat, i).getTime() - baseStart);
@@ -253,7 +264,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
         onSaved();
         return;
       }
-    } else if (plan?.outage) {
+    } else if (!outOn && plan?.outage) {
       const { error: oErr } = await supabase.from("outage_plans").delete().eq("plan_id", plan.id);
       if (oErr) { setSaving(false); setError(oErr.message); return; }
     }
@@ -442,10 +453,14 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
                   <div className="field"><label htmlFor="of-start">เริ่มดับไฟ</label><DateTime24 id="of-start" value={outStart} onChange={setOutStart} required /></div>
                   <div className="field"><label htmlFor="of-end">จ่ายไฟกลับ</label><DateTime24 id="of-end" value={outEnd} onChange={setOutEnd} required /></div>
                 </div>
-                <label className="outage-toggle">
-                  <input type="checkbox" checked={outNotified} onChange={e => setOutNotified(e.target.checked)} />
-                  <span>ทำประกาศดับไฟแล้ว</span>
-                </label>
+                {isAdmin ? (
+                  <label className="outage-toggle">
+                    <input type="checkbox" checked={outNotified} onChange={e => setOutNotified(e.target.checked)} />
+                    <span>ทำประกาศดับไฟแล้ว</span>
+                  </label>
+                ) : (
+                  <p className="muted" style={{ fontSize: 13, margin: "4px 0" }}>ผู้อนุมัติจะเป็นผู้ทำประกาศดับไฟก่อนอนุมัติแผน</p>
+                )}
                 <div className="field"><label htmlFor="of-note">หมายเหตุ</label>
                   <input id="of-note" value={outNote} onChange={e => setOutNote(e.target.value)} /></div>
               </div>

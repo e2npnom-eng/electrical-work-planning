@@ -6,6 +6,7 @@ import { approvalOf, equipmentLabel, sortedMembers, expiryLabel, expiryOf, fmtDa
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan, WorkResult } from "@/types/plan";
 import { ResultSection } from "./ResultSection";
+import { NoticeSection } from "@/components/notices/NoticeSection";
 import { downloadBlob, savePlanImage } from "@/lib/plan-image";
 
 type Log = {
@@ -66,6 +67,7 @@ export function PlanDetail({
   const [note, setNote] = useState("");
   const [logs, setLogs] = useState<Log[] | null>(null);
   const [showLogs, setShowLogs] = useState(false);
+  const [notifiedNow, setNotifiedNow] = useState<boolean | null>(null);
 
   const ap = approvalOf(plan);
   const isAdmin = profile.role === "admin";
@@ -81,6 +83,7 @@ export function PlanDetail({
   const canSubmit = onSubmit && (plan.created_by === profile.id || isAdmin) &&
     (plan.approval_status === "draft" || plan.approval_status === "returned");
 
+  const needNotice = Boolean(plan.outage) && !(notifiedNow ?? plan.outage?.notified ?? false);
   const completed = plan.status === "completed";
   const canFinish = !cancelled && !completed && plan.approval_status === "approved" && !hasRequest &&
     new Date(plan.start_at).getTime() <= Date.now() &&
@@ -193,20 +196,7 @@ export function PlanDetail({
           <p className="detail-text">{plan.description ? <Linkified text={plan.description} /> : "-"}</p>
         </div>
 
-        {plan.outage && (
-          <section className="outage-view" aria-label="แผนดับไฟ">
-            <div className="outage-view-head"><b>⚡ แผนดับไฟ</b>
-              <span className={`result-badge ${plan.outage.notified ? "r-completed" : "r-partial"}`}>{plan.outage.notified ? "ทำประกาศดับไฟแล้ว" : "ยังไม่ได้ทำประกาศดับไฟ"}</span></div>
-            <dl className="facts">
-              <div><dt>พื้นที่</dt><dd>{plan.outage.area}</dd></div>
-              <div><dt>ฟีดเดอร์</dt><dd>{plan.outage.feeder || "-"}</dd></div>
-              <div><dt>เริ่มดับไฟ</dt><dd>{fmtDateTime(plan.outage.outage_start)}</dd></div>
-              <div><dt>จ่ายไฟกลับ</dt><dd>{fmtDateTime(plan.outage.outage_end)}</dd></div>
-              <div><dt>ประเภทอุปกรณ์</dt><dd>{equipmentLabel(plan.outage.equipment) || "-"}</dd></div>
-              {plan.outage.note && <div><dt>หมายเหตุ</dt><dd>{plan.outage.note}</dd></div>}
-            </dl>
-          </section>
-        )}
+        {plan.outage && <NoticeSection plan={plan} profile={profile} supabase={supabase} onNotifiedChange={setNotifiedNow} />}
 
         <ResultSection key={(plan.work_result?.recorded_at ?? "") + (localResult?.recorded_at ?? "") + (openResult ? "o" : "")} startOpen={openResult}
           plan={localResult ? { ...plan, work_result: localResult } : plan} profile={profile} supabase={supabase}
@@ -257,6 +247,9 @@ export function PlanDetail({
         {!isAdmin && isOwner && past && !cancelled && plan.approval_status !== "draft" && (
           <p className="muted" style={{ fontSize: 13, margin: "12px 0 0" }}>งานผ่านไปแล้ว ไม่สามารถขอยกเลิกได้ หากจำเป็นให้ติดต่อผู้ดูแลระบบ</p>
         )}
+        {isAdmin && needNotice && plan.approval_status !== "approved" && (
+          <p className="warn-box">งานนี้มีการดับไฟ ต้องทำประกาศดับไฟและติ๊ก “ทำประกาศดับไฟแล้ว” ก่อน จึงจะกดอนุมัติได้</p>
+        )}
         {(actionError || finErr) && <p className="error" role="alert">{actionError || finErr}</p>}
 
         {preview && (
@@ -278,7 +271,8 @@ export function PlanDetail({
           {canFinish && <button className="btn" disabled={busy || finBusy} onClick={() => void finishNow()}>✅ เสร็จสิ้นงาน</button>}
           {canSubmit && <button className="btn" disabled={busy} onClick={onSubmit}>ส่งขออนุมัติ</button>}
           {isAdmin && onApprove && plan.approval_status !== "approved" && (
-            <button className="btn" disabled={busy} onClick={onApprove}>อนุมัติ</button>
+            <button className="btn" disabled={busy || needNotice} onClick={onApprove}
+              title={needNotice ? "ต้องทำประกาศดับไฟและติ๊ก “ทำประกาศดับไฟแล้ว” ก่อน" : undefined}>อนุมัติ</button>
           )}
           {isAdmin && onReturn && plan.approval_status === "pending" && !returning && (
             <button className="btn danger" disabled={busy} onClick={() => setReturning(true)}>ส่งกลับแก้ไข</button>
