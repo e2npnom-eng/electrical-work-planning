@@ -15,12 +15,15 @@ import { NoticePaper } from "./NoticePaper";
 type Props = {
   plan: WorkPlan; kind: NoticeKind; notice: Notice | null; seed?: LineData | null;
   signers: Signer[]; supabase: SupabaseClient; profileId: string;
+  /** แผนยังไม่ถูกบันทึก (ฟอร์มสร้างแผนใหม่): ไม่บันทึกลงฐานข้อมูล แต่ส่งข้อมูลกลับไปให้ฟอร์มเก็บไว้ บันทึกพร้อมแผน */
+  initial?: GeneralData | LineData | null; local?: boolean; onLocal?: (kind: NoticeKind, data: GeneralData | LineData) => void;
   onClose: () => void; onSaved: (n: Notice) => void; onSignersChanged: () => void;
 };
 
 const PAPER_W = 794; // 210mm ที่ 96dpi
 
-function initialData(plan: WorkPlan, kind: NoticeKind, notice: Notice | null, seed: LineData | null | undefined, signers: Signer[]): GeneralData | LineData {
+function initialData(plan: WorkPlan, kind: NoticeKind, notice: Notice | null, seed: LineData | null | undefined, signers: Signer[], initial?: GeneralData | LineData | null): GeneralData | LineData {
+  if (initial) return JSON.parse(JSON.stringify(initial));
   if (notice) return JSON.parse(JSON.stringify(notice.data));
   const o = plan.outage;
   const s = splitLocal(o?.outage_start ?? plan.start_at);
@@ -71,8 +74,9 @@ function TimeField({ id, value, onChange }: { id: string; value: string; onChang
     onChange={e => onChange(e.target.value.replace(/[^\d:.]/g, ""))} aria-invalid={bad} />;
 }
 
-export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, onClose, onSaved, onSignersChanged }: Props) {
-  const [data, setData] = useState<GeneralData | LineData>(() => initialData(plan, kind, notice, seed, signers));
+export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged }: Props) {
+  const [data, setData] = useState<GeneralData | LineData>(() => initialData(plan, kind, notice, seed, signers, initial));
+  const [hl, setHl] = useState(false);
   const [saved, setSaved] = useState<Notice | null>(notice);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -85,14 +89,6 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
   const [host, setHost] = useState<HTMLElement | null>(null);
 
   useEffect(() => { setHost(document.body); }, []);
-  // ฟอนต์ Sarabun สำหรับตัวอย่างและตอนพิมพ์ PDF
-  useEffect(() => {
-    if (document.getElementById("notice-font")) return;
-    const l = document.createElement("link");
-    l.id = "notice-font"; l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap";
-    document.head.appendChild(l);
-  }, []);
   useLayoutEffect(() => {
     const el = boxRef.current; if (!el) return;
     const calc = () => setScale(Math.min(1, el.clientWidth / PAPER_W));
@@ -111,6 +107,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
   async function save(): Promise<Notice | null> {
     setErr(""); setMsg("");
     const p = problems(kind, data); if (p) { setErr(p); return null; }
+    if (local) { onLocal?.(kind, data); onClose(); return null; }
     setBusy(true);
     const res = saved
       ? await supabase.from("outage_notices").update({ data, updated_at: new Date().toISOString() }).eq("id", saved.id).select("id, plan_id, kind, data, updated_at").single()
@@ -185,7 +182,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
         <div className="ne-grid">
           <div className="ne-form">
-            <p className="ne-legend"><i /> ช่องที่เปลี่ยนตามงาน (แสดงสีเหลืองในตัวอย่าง) ข้อความอื่นล็อกตามแบบของ กฟภ.</p>
+            <p className="ne-legend">ข้อความที่ไม่มีช่องให้กรอกล็อกตามแบบของ กฟภ.</p>
 
             {kind === "general" ? (
               <>
@@ -233,7 +230,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
             {err && <p className="error" role="alert">{err}</p>}
             {msg && <p className="ok-box ne-msg" role="status">{msg}</p>}
             <div className="chips ne-actions">
-              <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>
+              <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>
               <button className="btn secondary" disabled={busy} onClick={() => void word()}>ดาวน์โหลด Word</button>
               <button className="btn secondary" disabled={busy} onClick={() => void pdf()}>ดาวน์โหลด PDF</button>
               <button className="btn secondary" onClick={onClose}>ปิด</button>
@@ -241,9 +238,10 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
           </div>
 
           <div className="ne-preview" ref={boxRef}>
+            <label className="ne-hl-toggle"><input type="checkbox" checked={hl} onChange={e => setHl(e.target.checked)} /> แสดงสีเหลืองที่ช่องซึ่งแก้ได้</label>
             <div className="ne-scale" style={{ height: 1123 * scale }}>
               <div style={{ width: PAPER_W, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-                <NoticePaper kind={kind} data={data} hl />
+                <NoticePaper kind={kind} data={data} hl={hl} />
               </div>
             </div>
           </div>

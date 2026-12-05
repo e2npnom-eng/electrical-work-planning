@@ -1,49 +1,59 @@
 import { LETTER_NO, TXT, placeList, signerLines, thaiDate, thaiDateFull, thaiTime } from "@/lib/notice";
 import type { GeneralData, LineData, NoticeKind } from "@/lib/notice";
 
-/** กระดาษ A4 ของประกาศ/หนังสือ ใช้ทั้งตัวอย่างในหน้าจอ (hl = ไฮไลต์ช่องที่เปลี่ยนตามงาน) และพิมพ์/PDF */
+/**
+ * กระดาษ A4 ของประกาศ/หนังสือ จัดหน้าตามไฟล์ Word ทุกระยะ (ขอบกระดาษ ย่อหน้า ระยะห่าง ตำแหน่งแท็บ ขนาดโลโก้)
+ * ใช้ทั้งตัวอย่างในหน้าจอและพิมพ์/PDF  hl = ไฮไลต์สีเหลืองช่องที่เปลี่ยนตามงาน (ปิดไว้ = เหมือนเอกสารจริง)
+ */
 type Props = { kind: NoticeKind; data: GeneralData | LineData; hl?: boolean };
+
+const sp = (n: number) => " ".repeat(n);
 
 function Hl({ on, children }: { on?: boolean; children: React.ReactNode }) {
   return on ? <span className="np-hl">{children}</span> : <>{children}</>;
 }
 
-function Signature({ s, hl }: { s: { name: string; position: string }; hl?: boolean }) {
-  const l = signerLines(s);
+function Signature({ s, hl, spaced }: { s: { name: string; position: string }; hl?: boolean; spaced?: boolean }) {
+  const l = signerLines(s, spaced);
   return (
-    <p className="np-sign"><Hl on={hl}>{l.name}</Hl>{l.position.map((p, i) => <span key={i}><br /><Hl on={hl}>{p}</Hl></span>)}</p>
+    <div className="np-sign">
+      <p><Hl on={hl}>{l.name}</Hl></p>
+      {l.position.map((p, i) => <p key={i}><Hl on={hl}>{p}</Hl></p>)}
+    </div>
   );
 }
 
 export function NoticePaper({ kind, data, hl }: Props) {
   /* eslint-disable-next-line @next/next/no-img-element */
-  const logo = (cls: string) => <img className={cls} src="/notice-logo.png" alt="การไฟฟ้าส่วนภูมิภาค" />;
+  const logo = (center: boolean) => <img className={`np-logo${center ? " np-logo-c" : ""}`} src="/notice-logo.png" alt="การไฟฟ้าส่วนภูมิภาค" width={130} height={109} />;
   const foot = <div className="np-foot">{TXT.footer.map((t, i) => <div key={i}>{t}</div>)}</div>;
 
   if (kind === "general") {
     const d = data as GeneralData;
     return (
-      <div className="notice-paper">
-        <div className="np-main">
-          {logo("np-logo np-logo-c")}
-          <p className="np-c np-b">{TXT.genTitle}</p>
-          <p className="np-c np-b">เรื่อง &nbsp; {TXT.subject}</p>
-          <p className="np-c np-b np-gap">................................</p>
-          <p className="np-ind">{TXT.genIntroA}<Hl on={hl}>{d.area.trim() || "........"}</Hl>{TXT.genIntroB}</p>
-          {d.periods.map((p, i) => {
-            const items = placeList(p.places);
-            return (
-              <div key={i} className="np-period">
-                <p className="np-b"><Hl on={hl}>{thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา {thaiTime(p.start)} – {thaiTime(p.end)} น.</Hl><br />{TXT.genAreaHead}</p>
-                <ul className="np-list">{(items.length ? items : ["........"]).map((it, j) => <li key={j}><Hl on={hl}>{it}</Hl></li>)}</ul>
-              </div>
-            );
-          })}
-          <p className="np-ind">{TXT.genBody}</p>
-          <p className="np-ind">{TXT.genEnd}</p>
-          <p className="np-date">ประกาศ ณ วันที่ <Hl on={hl}>{thaiDate(d.announceDate)}</Hl></p>
-          <Signature s={d.signer} hl={hl} />
-        </div>
+      <div className="notice-paper np-general" data-kind="general">
+        {logo(true)}
+        <p className="np-c np-b np-0">{TXT.genTitle}</p>
+        <p className="np-c np-b np-0">เรื่อง{sp(4)}{TXT.subject}</p>
+        <p className="np-c np-b np-16">................................</p>
+        <p className="np-j np-ind np-8">{TXT.genIntroA}<Hl on={hl}>{d.area.trim() || "........"}</Hl>{TXT.genIntroB}</p>
+        {d.periods.map((p, i) => {
+          const items = placeList(p.places);
+          const list = items.length ? items : ["........"];
+          return (
+            <div key={i}>
+              <p className="np-j np-b np-0 np-pre8"><Hl on={hl}>{thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา {thaiTime(p.start)} – {thaiTime(p.end)} น.</Hl></p>
+              <p className="np-b np-0">{TXT.genAreaHead}</p>
+              {list.map((it, j) => (
+                <p key={j} className={`np-item ${j === list.length - 1 ? "np-8" : "np-0"}`}>-{sp(3)}<Hl on={hl}>{it}</Hl></p>
+              ))}
+            </div>
+          );
+        })}
+        <p className="np-j np-ind np-8">{TXT.genBody}</p>
+        <p className="np-j np-ind np-8">{TXT.genEnd}</p>
+        <p className="np-date np-0">ประกาศ ณ วันที่ <Hl on={hl}>{thaiDate(d.announceDate)}</Hl></p>
+        <Signature s={d.signer} hl={hl} />
         {foot}
       </div>
     );
@@ -51,22 +61,21 @@ export function NoticePaper({ kind, data, hl }: Props) {
 
   const d = data as LineData;
   return (
-    <div className="notice-paper">
-      <div className="np-main">
-        {logo("np-logo")}
-        <div className="np-addr">
-          <div>ที่ &nbsp;{LETTER_NO}</div>
-          <div>{TXT.letterAddr.map((t, i) => <div key={i}>{t}</div>)}</div>
-        </div>
-        <p className="np-c np-gap"><Hl on={hl}>{thaiDate(d.letterDate)}</Hl></p>
-        <p><b>เรื่อง</b> &nbsp;&nbsp; {TXT.letterSubject}</p>
-        <p><b>เรียน</b> &nbsp;&nbsp; <Hl on={hl}>{d.to.trim() || "........"}</Hl></p>
-        <p className="np-ind">{TXT.letterLead}<Hl on={hl}>{TXT.letterVar(d)}</Hl></p>
-        <p className="np-ind">{TXT.letterBody}</p>
-        <p className="np-ind">{TXT.letterEnd}</p>
-        <p className="np-c np-regards">{TXT.letterRegards}</p>
-        <Signature s={d.signer} hl={hl} />
+    <div className="notice-paper np-line" data-kind="line">
+      {logo(false)}
+      <div className="np-addr">
+        <div>ที่{sp(2)}{LETTER_NO}</div><div>{TXT.letterAddr[0]}</div>
+        <div /><div>{TXT.letterAddr[1]}</div>
+        <div /><div>{TXT.letterAddr[2]}</div>
       </div>
+      <p className="np-c np-date2"><Hl on={hl}>{thaiDate(d.letterDate)}</Hl></p>
+      <p className="np-8 np-0b">เรื่อง{sp(4)}{TXT.letterSubject}</p>
+      <p className="np-16"><span className="np-tab">เรียน</span><Hl on={hl}>{d.to.trim() || "........"}</Hl></p>
+      <p className="np-j np-ind np-4">{TXT.letterLead}<Hl on={hl}>{TXT.letterVar(d)}</Hl></p>
+      <p className="np-j np-ind np-16">{TXT.letterBody}</p>
+      <p className="np-j np-ind np-16">{TXT.letterEnd}</p>
+      <p className="np-c np-pre8 np-0">{TXT.letterRegards}</p>
+      <Signature s={d.signer} hl={hl} spaced />
       {foot}
     </div>
   );

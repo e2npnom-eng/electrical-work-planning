@@ -14,8 +14,10 @@ import { NoticeEditor } from "./NoticeEditor";
 type Info = { notified: boolean; notified_at: string | null; notified_source: string | null };
 
 /** กล่อง "แผนดับไฟ" ในหน้ารายละเอียดแผน: ข้อมูลดับไฟ + (ผู้อนุมัติ) สร้างประกาศ/หนังสือ และติ๊ก "ทำประกาศดับไฟแล้ว" */
-export function NoticeSection({ plan, profile, supabase, onNotifiedChange }: {
+export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compact }: {
   plan: WorkPlan; profile: EmployeeProfile; supabase: SupabaseClient; onNotifiedChange: (v: boolean) => void;
+  /** compact = ใช้ในฟอร์มแก้ไขแผน: ไม่แสดงรายละเอียดดับไฟซ้ำ */
+  compact?: boolean;
 }) {
   const o = plan.outage!;
   const isAdmin = profile.role === "admin";
@@ -70,7 +72,8 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange }: {
     : `หนังสือถึง ${(n.data as LineData).to} · ${thaiDate((n.data as LineData).date)}`;
 
   return (
-    <section className="outage-view" aria-label="แผนดับไฟ">
+    <section className={compact ? "notice-compact" : "outage-view"} aria-label="แผนดับไฟ">
+      {!compact && <>
       <div className="outage-view-head"><b>⚡ แผนดับไฟ</b>
         <span className={`result-badge ${info.notified ? "r-completed" : "r-partial"}`}>{info.notified ? "ทำประกาศดับไฟแล้ว" : "ยังไม่ได้ทำประกาศดับไฟ"}</span></div>
       <dl className="facts">
@@ -81,6 +84,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange }: {
         <div><dt>ประเภทอุปกรณ์</dt><dd>{equipmentLabel(o.equipment) || "-"}</dd></div>
         {o.note && <div><dt>หมายเหตุ</dt><dd>{o.note}</dd></div>}
       </dl>
+      </>}
 
       {isAdmin && (
         <div className="notice-box no-img">
