@@ -40,8 +40,8 @@ const body = (text: string, after = 120) => new Paragraph({
   alignment: AlignmentType.THAI_DISTRIBUTE, indent: { firstLine: 720 }, spacing: { after }, children: [run(text)]
 });
 
-function sigParas(s: { name: string; position: string }) {
-  const l = signerLines(s);
+function sigParas(s: { name: string; position: string }, spaced = false) {
+  const l = signerLines(s, spaced);
   const out: Paragraph[] = [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 480, after: 0 }, children: [run(l.name)] })];
   l.position.forEach(p => out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [run(p)] })));
   return out;
@@ -65,7 +65,7 @@ function generalDoc(d: GeneralData, logo: Uint8Array | null): Document {
     creator: ORG, title: TXT.genTitle,
     styles: { default: { document: { run: { font: FONT, size: SZ } } } },
     sections: [{
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, right: 1440, bottom: 1134, left: 1440, footer: 500 } } },
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440, footer: 500 } } },
       footers: { default: footer() },
       children: [
         logoPara(logo, true),
@@ -89,7 +89,7 @@ function lineDoc(d: LineData, logo: Uint8Array | null): Document {
     creator: ORG, title: TXT.letterSubject,
     styles: { default: { document: { run: { font: FONT, size: SZ } } } },
     sections: [{
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, right: 1275, bottom: 1134, left: 1440, footer: 500 } } },
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1440, right: 1275, bottom: 1440, left: 1440, footer: 500 } } },
       footers: { default: footer() },
       children: [
         logoPara(logo, false),
@@ -103,7 +103,7 @@ function lineDoc(d: LineData, logo: Uint8Array | null): Document {
         body(TXT.letterBody, 240),
         body(TXT.letterEnd, 240),
         new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 0 }, children: [run(TXT.letterRegards)] }),
-        ...sigParas(d.signer)
+        ...sigParas(d.signer, true)
       ]
     }]
   });

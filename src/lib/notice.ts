@@ -51,7 +51,8 @@ export function splitLocal(iso: string | null | undefined): { date: string; time
   return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
 }
 export const placeList = (text: string) => text.split("\n").map(s => s.trim()).filter(Boolean);
-export const signerLines = (s: SignerSnap) => ({ name: `(${s.name.trim()})`, position: s.position.split("\n").map(x => x.trim()).filter(Boolean) });
+/** spaced = หนังสือเฉพาะไลน์ใช้ "( ชื่อ )" มีเว้นวรรคในวงเล็บ ส่วนประกาศทั่วไปใช้ "(ชื่อ)" ตามต้นฉบับ */
+export const signerLines = (s: SignerSnap, spaced = false) => ({ name: spaced ? `( ${s.name.trim()} )` : `(${s.name.trim()})`, position: s.position.split("\n").map(x => x.trim()).filter(Boolean) });
 
 // ---------- ข้อความตายตัว ----------
 const TXT_GEN_A = `${ORG} จะดำเนินการปรับปรุงระบบจำหน่ายไฟฟ้าแรงสูง บริเวณ`;
