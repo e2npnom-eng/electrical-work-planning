@@ -1,0 +1,85 @@
+// ประกาศดับไฟ: ชนิดข้อมูล, ฟังก์ชันวันที่ภาษาไทย และข้อความตายตัวตามแบบของ กฟภ.
+export const ORG = "การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม";
+export const LETTER_NO = "มท.5306.46/กฟจ.นพ.";
+
+export type NoticeKind = "general" | "line";
+export type SignerSnap = { name: string; position: string };
+export type Signer = SignerSnap & { id: string; sort_order: number };
+
+/** ประกาศการไฟฟ้า (ทั่วไป) */
+export type GeneralPeriod = { date: string; start: string; end: string; places: string };
+export type GeneralData = { area: string; announceDate: string; signer: SignerSnap; periods: GeneralPeriod[] };
+/** หนังสือแจ้งหน่วยงาน (เฉพาะไลน์) */
+export type LineData = {
+  letterDate: string; to: string; desc: string; date: string; start: string; end: string;
+  affected: string; signer: SignerSnap;
+};
+export type Notice = {
+  id: string; plan_id: string; kind: NoticeKind; data: GeneralData | LineData; updated_at?: string;
+};
+
+export const KIND_LABEL: Record<NoticeKind, string> = {
+  general: "ประกาศการไฟฟ้า (ทั่วไป)", line: "หนังสือแจ้งหน่วยงาน (เฉพาะไลน์)"
+};
+
+// ---------- วันที่/เวลา ----------
+const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+const DAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+
+function parts(iso: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  return { wd: DAYS[new Date(y, mo - 1, d).getDay()], d, m: MONTHS[mo - 1], y: y + 543 };
+}
+/** 20 สิงหาคม 2569 */
+export function thaiDate(iso: string): string { const p = parts(iso); return p ? `${p.d} ${p.m} ${p.y}` : "........"; }
+/** วันพฤหัสบดี ที่ 20 สิงหาคม 2569 */
+export function thaiDateFull(iso: string): string { const p = parts(iso); return p ? `วัน${p.wd} ที่ ${p.d} ${p.m} ${p.y}` : "วัน........"; }
+/** "9:5" หรือ "09:05" -> "09.05" (แบบที่ใช้ในประกาศ) */
+export function thaiTime(t: string): string {
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec((t || "").trim());
+  return m ? `${m[1].padStart(2, "0")}.${m[2]}` : "..";
+}
+export const isTime = (t: string) => /^([01]?\d|2[0-3])[:.][0-5]\d$/.test((t || "").trim());
+export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** timestamptz -> "YYYY-MM-DD" และ "HH:mm" (เวลาในเครื่องผู้ใช้) */
+export function splitLocal(iso: string | null | undefined): { date: string; time: string } {
+  if (!iso) return { date: "", time: "" };
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
+}
+export const placeList = (text: string) => text.split("\n").map(s => s.trim()).filter(Boolean);
+export const signerLines = (s: SignerSnap) => ({ name: `(${s.name.trim()})`, position: s.position.split("\n").map(x => x.trim()).filter(Boolean) });
+
+// ---------- ข้อความตายตัว ----------
+const TXT_GEN_A = `${ORG} จะดำเนินการปรับปรุงระบบจำหน่ายไฟฟ้าแรงสูง บริเวณ`;
+const TXT_GEN_B = " จังหวัดนครพนม เพื่อความปลอดภัยของพนักงานขณะปฏิบัติงาน จึงจำเป็นต้องงดจ่ายกระแสไฟฟ้าเป็นการชั่วคราว โดยมีรายละเอียดการดับไฟปฏิบัติงาน ดังต่อไปนี้";
+export const TXT = {
+  genTitle: "ประกาศการไฟฟ้าส่วนภูมิภาค",
+  subject: "งดจ่ายกระแสไฟฟ้าเพื่อปฏิบัติงานในระบบจำหน่าย",
+  genIntroA: TXT_GEN_A,
+  genIntroB: TXT_GEN_B,
+  genIntro: (area: string) => `${TXT_GEN_A}${area}${TXT_GEN_B}`,
+  genAreaHead: "บริเวณที่ดับไฟเพื่อปฏิบัติงาน",
+  genBody: "การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม จึงขอความร่วมมือมายังท่าน หากมีผู้ป่วยในความดูแลที่มีความจำเป็นต้องใช้เครื่องมือ หรืออุปกรณ์ที่ต้องใช้ไฟฟ้าตลอดเวลา โปรดแจ้งสถานที่กับการไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม ทราบก่อนถึงกำหนดการดับไฟ แต่ถ้าหากดำเนินการล่าช้ากว่ากำหนดต้องขออภัยมา ณ โอกาสนี้ด้วยเพื่อความปลอดภัยแก่ผู้ปฏิบัติงานในระบบจำหน่ายของการไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม และหากจำเป็นต้องเดินเครื่องกำเนิดไฟฟ้าสำรองภายในของท่าน ต้องมีอุปกรณ์ป้องกันมิให้กระแสไฟฟ้าย้อนกลับเข้าระบบจำหน่ายของการไฟฟ้าส่วนภูมิภาค ซึ่งถ้าหากเกิดอันตรายจากสาเหตุดังกล่าวท่านต้องรับผิดชอบตามแต่กรณี",
+  genEnd: "ทั้งนี้ หากการดำเนินงานแล้วเสร็จก่อนกำหนดเวลา จะทำการจ่ายกระแสไฟฟ้าคืนก่อนช่วงเวลาที่ประกาศ",
+  genDate: (d: string) => `ประกาศ ณ วันที่ ${thaiDate(d)}`,
+  letterAddr: ["สำนักงานการไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม", "เลขที่ 3 ถนนอรัญญิกาวาส ตำบลในเมือง", "อำเภอเมือง จังหวัดนครพนม 48000"],
+  letterSubject: "แจ้งการงดจ่ายกระแสไฟฟ้าเพื่อปฏิบัติงานในระบบจำหน่าย",
+  letterLead: `ด้วย ${ORG} `,
+  letterVar: (d: LineData) =>
+    `จะทำการ${d.desc.trim()} ใน${thaiDateFull(d.date)} ตั้งแต่เวลา ${thaiTime(d.start)} – ${thaiTime(d.end)} น. ซึ่งจะมีผลกระทบต่อ ผู้ใช้ไฟฟ้าในพื้นที่ ${d.affected.trim()}`,
+  letterBody: "ดังนั้น การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม จึงขออภัยในความไม่สะดวกในการดับกระแสไฟฟ้า ตามวันเวลาดังกล่าว หาก การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม ปฏิบัติงานแล้วเสร็จก่อนกำหนดไว้ จะดำเนินการเร่งจ่ายกระแสไฟฟ้าให้ทันที หากมีผู้ป่วยในความดูแลที่มีความจำเป็นต้องใช้เครื่องมือหรืออุปกรณ์ที่ต้องใช้ไฟฟ้าตลอดเวลา โปรดแจ้งสถานที่กับ การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม ทราบก่อนถึงกำหนดการดับไฟ แต่ถ้าหากดำเนินการล่าช้ากว่ากำหนดต้องขออภัยมา ณ โอกาสนี้ด้วย เพื่อความปลอดภัยแก่ผู้ปฏิบัติงานในระบบจำหน่ายของ การไฟฟ้าส่วนภูมิภาค และหากจำเป็นต้องเดินเครื่องกำเนิดไฟฟ้าสำรองภายในของท่าน ต้องมีอุปกรณ์ป้องกันมิให้กระแสไฟฟ้าย้อนกลับเข้าระบบจำหน่ายของ การไฟฟ้าส่วนภูมิภาค ซึ่งถ้าหากเกิดอันตรายจากสาเหตุดังกล่าวท่านต้องรับผิดชอบตามแต่กรณี",
+  letterEnd: "จึงเรียนมาเพื่อโปรดทราบ และพิจารณาประชาสัมพันธ์ส่วนที่เกี่ยวข้องต่อไป",
+  letterRegards: "ขอแสดงความนับถือ",
+  footer: [ORG, "โทร 0-4251-6199", "โทรสาร 0-4251-1222"]
+};
+
+export function noticeFileName(kind: NoticeKind, data: GeneralData | LineData, ext: string): string {
+  if (kind === "general") return `ประกาศดับไฟ_${(data as GeneralData).announceDate || todayIso()}.${ext}`;
+  const d = data as LineData;
+  const to = d.to.replace(/[\\/:*?"<>|]/g, "").trim().slice(0, 40) || "หน่วยงาน";
+  return `หนังสือแจ้งดับไฟ_${to}_${d.date || todayIso()}.${ext}`;
+}
