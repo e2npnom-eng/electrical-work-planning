@@ -13,7 +13,7 @@ function Hl({ on, children }: { on?: boolean; children: React.ReactNode }) {
   return on ? <span className="np-hl">{children}</span> : <>{children}</>;
 }
 
-function Signature({ s, hl, spaced }: { s: { name: string; position: string }; hl?: boolean; spaced?: boolean }) {
+function Signature({ s, hl, spaced = true }: { s: { name: string; position: string }; hl?: boolean; spaced?: boolean }) {
   const l = signerLines(s, spaced);
   return (
     <div className="np-sign">
