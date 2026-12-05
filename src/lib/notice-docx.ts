@@ -40,7 +40,7 @@ const body = (text: string, after = 120) => new Paragraph({
   alignment: AlignmentType.THAI_DISTRIBUTE, indent: { firstLine: 720 }, spacing: { after }, children: [run(text)]
 });
 
-function sigParas(s: { name: string; position: string }, spaced = false) {
+function sigParas(s: { name: string; position: string }, spaced = true) {
   const l = signerLines(s, spaced);
   const out: Paragraph[] = [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 480, after: 0 }, children: [run(l.name)] })];
   l.position.forEach(p => out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [run(p)] })));
