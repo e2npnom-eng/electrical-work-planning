@@ -1,0 +1,125 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { equipmentLabel, fmtDateTime } from "@/lib/plan-meta";
+import { downloadBlob } from "@/lib/plan-image";
+import { buildNoticeDocx } from "@/lib/notice-docx";
+import { KIND_LABEL, noticeFileName, thaiDate } from "@/lib/notice";
+import type { LineData, Notice, NoticeKind, Signer } from "@/lib/notice";
+import type { EmployeeProfile } from "@/types/employee";
+import type { WorkPlan } from "@/types/plan";
+import { NoticeEditor } from "./NoticeEditor";
+
+type Info = { notified: boolean; notified_at: string | null; notified_source: string | null };
+
+/** กล่อง "แผนดับไฟ" ในหน้ารายละเอียดแผน: ข้อมูลดับไฟ + (ผู้อนุมัติ) สร้างประกาศ/หนังสือ และติ๊ก "ทำประกาศดับไฟแล้ว" */
+export function NoticeSection({ plan, profile, supabase, onNotifiedChange }: {
+  plan: WorkPlan; profile: EmployeeProfile; supabase: SupabaseClient; onNotifiedChange: (v: boolean) => void;
+}) {
+  const o = plan.outage!;
+  const isAdmin = profile.role === "admin";
+  const [info, setInfo] = useState<Info>({ notified: Boolean(o.notified), notified_at: null, notified_source: null });
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [signers, setSigners] = useState<Signer[]>([]);
+  const [editor, setEditor] = useState<{ kind: NoticeKind; notice: Notice | null; seed?: LineData | null } | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadInfo = useCallback(async () => {
+    const { data } = await supabase.from("outage_plans").select("notified, notified_at, notified_source").eq("plan_id", plan.id).maybeSingle();
+    if (data) { const v = data as Info; setInfo(v); onNotifiedChange(Boolean(v.notified)); }
+  }, [supabase, plan.id, onNotifiedChange]);
+  const loadNotices = useCallback(async () => {
+    const { data } = await supabase.from("outage_notices").select("id, plan_id, kind, data, updated_at").eq("plan_id", plan.id).order("created_at");
+    setNotices((data ?? []) as unknown as Notice[]);
+  }, [supabase, plan.id]);
+  const loadSigners = useCallback(async () => {
+    const { data } = await supabase.from("notice_signers").select("id, name, position, sort_order").order("sort_order");
+    setSigners((data ?? []) as Signer[]);
+  }, [supabase]);
+
+  useEffect(() => {
+    void loadInfo();
+    if (isAdmin) { void loadNotices(); void loadSigners(); }
+  }, [loadInfo, loadNotices, loadSigners, isAdmin]);
+
+  async function tick(v: boolean) {
+    setErr(""); setBusy(true);
+    const { error } = await supabase.from("outage_plans").update({ notified: v }).eq("plan_id", plan.id);
+    setBusy(false);
+    if (error) { setErr(error.message); return; }
+    await loadInfo();
+  }
+  async function remove(n: Notice) {
+    if (!window.confirm("ลบเอกสารฉบับนี้ใช่หรือไม่?")) return;
+    const { error } = await supabase.from("outage_notices").delete().eq("id", n.id);
+    if (error) { setErr(error.message); return; }
+    void loadNotices();
+  }
+  async function word(n: Notice) {
+    setErr("");
+    try { downloadBlob(await buildNoticeDocx(n.kind, n.data), noticeFileName(n.kind, n.data, "docx")); }
+    catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
+  }
+
+  const general = notices.find(n => n.kind === "general") ?? null;
+  const letters = notices.filter(n => n.kind === "line");
+  const label = (n: Notice) => n.kind === "general"
+    ? `ประกาศการไฟฟ้า (ทั่วไป) · ${(n.data as { periods: unknown[] }).periods.length} ช่วง`
+    : `หนังสือถึง ${(n.data as LineData).to} · ${thaiDate((n.data as LineData).date)}`;
+
+  return (
+    <section className="outage-view" aria-label="แผนดับไฟ">
+      <div className="outage-view-head"><b>⚡ แผนดับไฟ</b>
+        <span className={`result-badge ${info.notified ? "r-completed" : "r-partial"}`}>{info.notified ? "ทำประกาศดับไฟแล้ว" : "ยังไม่ได้ทำประกาศดับไฟ"}</span></div>
+      <dl className="facts">
+        <div><dt>พื้นที่</dt><dd>{o.area}</dd></div>
+        <div><dt>ฟีดเดอร์</dt><dd>{o.feeder || "-"}</dd></div>
+        <div><dt>เริ่มดับไฟ</dt><dd>{fmtDateTime(o.outage_start)}</dd></div>
+        <div><dt>จ่ายไฟกลับ</dt><dd>{fmtDateTime(o.outage_end)}</dd></div>
+        <div><dt>ประเภทอุปกรณ์</dt><dd>{equipmentLabel(o.equipment) || "-"}</dd></div>
+        {o.note && <div><dt>หมายเหตุ</dt><dd>{o.note}</dd></div>}
+      </dl>
+
+      {isAdmin && (
+        <div className="notice-box no-img">
+          <b>ประกาศดับไฟ</b>
+          <p className="muted ne-hint">เลือกสร้างในระบบได้ทั้ง 2 แบบ ถ้าทำใน Word ข้างนอกแล้ว ติ๊กช่องด้านล่างได้เลย</p>
+          {notices.length > 0 && (
+            <ul className="notice-list">
+              {[...(general ? [general] : []), ...letters].map(n => (
+                <li key={n.id}><span>{label(n)}</span>
+                  <span className="notice-btns">
+                    <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n })}>เปิด/แก้ไข</button>
+                    <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>
+                    <button type="button" className="btn secondary" onClick={() => void remove(n)}>ลบ</button>
+                  </span></li>
+              ))}
+            </ul>
+          )}
+          <div className="chips">
+            {!general && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "general", notice: null })}>+ {KIND_LABEL.general}</button>}
+            <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "line", notice: null, seed: letters[0] ? (letters[0].data as LineData) : null })}>
+              + {letters.length ? "หนังสือหน่วยงานอื่น" : KIND_LABEL.line}</button>
+          </div>
+          <label className="outage-toggle notice-tick">
+            <input type="checkbox" checked={info.notified} disabled={busy} onChange={e => void tick(e.target.checked)} />
+            <span>ทำประกาศดับไฟแล้ว <small className="muted">ต้องติ๊กก่อนจึงจะอนุมัติแผนนี้ได้</small></span>
+          </label>
+          {info.notified && info.notified_at && (
+            <p className="muted ne-hint">ติ๊กเมื่อ {fmtDateTime(info.notified_at)} · {info.notified_source === "system" ? "ทำในระบบ" : info.notified_source === "external" ? "ทำข้างนอกระบบ (Word)" : ""}</p>
+          )}
+          {err && <p className="error" role="alert">{err}</p>}
+        </div>
+      )}
+
+      {editor && (
+        <NoticeEditor plan={plan} kind={editor.kind} notice={editor.notice} seed={editor.seed} signers={signers}
+          supabase={supabase} profileId={profile.id}
+          onClose={() => setEditor(null)} onSignersChanged={() => void loadSigners()}
+          onSaved={() => void loadNotices()} />
+      )}
+    </section>
+  );
+}
