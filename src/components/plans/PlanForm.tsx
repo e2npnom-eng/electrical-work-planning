@@ -13,6 +13,10 @@ import type { Repeat } from "@/lib/plan-meta";
 import type { EmployeeProfile } from "@/types/employee";
 import type { ApprovalStatus, Conflict, Vehicle, WorkPlan } from "@/types/plan";
 import { fmtPosition } from "@/lib/roster";
+import { NoticeEditor } from "@/components/notices/NoticeEditor";
+import { NoticeSection } from "@/components/notices/NoticeSection";
+import { KIND_LABEL, thaiDate } from "@/lib/notice";
+import type { GeneralData, LineData, NoticeKind, Signer } from "@/lib/notice";
 
 export type Prefill = {
   title?: string; controller_id?: string; location?: string; start_at?: string; end_at?: string;
@@ -77,6 +81,10 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   const [outEnd, setOutEnd] = useState(o0 ? localDateTime(o0.outage_end) : "");
   const [outNotified, setOutNotified] = useState(o0?.notified ?? false);
   const [outNote, setOutNote] = useState(o0?.note ?? "");
+  // ประกาศดับไฟที่ผู้อนุมัติ(แอดมิน)ร่างไว้ในฟอร์ม จะบันทึกพร้อมแผน (กรณีแผนยังไม่มีข้อมูลดับไฟในระบบ)
+  const [pending, setPending] = useState<{ kind: NoticeKind; data: GeneralData | LineData }[]>([]);
+  const [signers, setSigners] = useState<Signer[]>([]);
+  const [noticeEd, setNoticeEd] = useState<{ kind: NoticeKind; idx: number } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const target = useRef<ApprovalStatus | null>(null);
@@ -156,6 +164,25 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
     return () => clearTimeout(t);
   }, [supabase, startAt, endAt, controllerId, memberIds, plan?.id]);
 
+  const loadSigners = async () => {
+    const { data } = await supabase.from("notice_signers").select("id, name, position, sort_order").order("sort_order");
+    setSigners((data ?? []) as Signer[]);
+  };
+  useEffect(() => { if (isAdmin && outOn) void loadSigners(); }, [isAdmin, outOn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const noticeStub = (): WorkPlan => {
+    const iso = (v: string) => { const t = new Date(v); return isNaN(t.getTime()) ? new Date().toISOString() : t.toISOString(); };
+    return {
+      id: "", title: title.trim() || "แผนงาน", location, start_at: iso(startAt), end_at: iso(endAt),
+      outage: { area: outArea.trim(), feeder: outFeeder.trim() || null, outage_start: iso(outStart || startAt), outage_end: iso(outEnd || endAt) }
+    } as unknown as WorkPlan;
+  };
+  async function savePending(planId: string): Promise<string | null> {
+    if (!outOn || pending.length === 0) return null;
+    const { error } = await supabase.from("outage_notices").insert(pending.map(n => ({ plan_id: planId, kind: n.kind, data: n.data, created_by: profile.id })));
+    return error ? error.message : null;
+  }
+
   async function save(approvalTarget: ApprovalStatus | null) {
     setError("");
     if (!controllerId) { setError("กรุณาเลือกผู้ควบคุมงาน"); return; }
@@ -174,10 +201,13 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
 
     // แผนดับไฟของแผนเดิม: บันทึกก่อนอัปเดตแผน เพื่อให้กฎ "ต้องทำประกาศก่อนอนุมัติ" เห็นค่าล่าสุด
     if (plan && outOn) {
+      const pErr = await savePending(plan.id);
+      if (pErr) { setSaving(false); setError("บันทึกประกาศดับไฟไม่สำเร็จ: " + pErr); return; }
+      // แผนที่มีข้อมูลดับไฟอยู่แล้ว: ค่า "ทำประกาศแล้ว" จัดการในกล่องประกาศ จึงไม่ส่งทับ
       const { error: oErr } = await supabase.from("outage_plans").upsert([{
         plan_id: plan.id, feeder: outFeeder.trim() || null, area: outArea.trim(), equipment: outEquip || null,
         outage_start: new Date(outStart).toISOString(), outage_end: new Date(outEnd).toISOString(),
-        notified: outNotified, note: outNote.trim() || null
+        ...(plan.outage ? {} : { notified: outNotified }), note: outNote.trim() || null
       }], { onConflict: "plan_id" });
       if (oErr) { setSaving(false); setError(oErr.message); return; }
     }
@@ -246,6 +276,8 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
     }
     // แผนดับไฟ (งานซ้ำ: เลื่อนเวลาดับไฟตามวันของแต่ละรอบ)
     if (outOn && !plan) {
+      const pErr = await savePending(planIds[0]);
+      if (pErr) { setSaving(false); window.alert("บันทึกแผนงานแล้ว แต่บันทึกประกาศดับไฟไม่สำเร็จ: " + pErr + "\nกรุณาเปิดแผนงานแล้วสร้างประกาศอีกครั้ง"); onSaved(); return; }
       const baseStart = new Date(startAt).getTime();
       const rows = planIds.map((id, i) => {
         const shift = plan ? 0 : (repeat === "none" ? 0 : shiftDate(new Date(startAt), repeat, i).getTime() - baseStart);
@@ -454,10 +486,33 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
                   <div className="field"><label htmlFor="of-end">จ่ายไฟกลับ</label><DateTime24 id="of-end" value={outEnd} onChange={setOutEnd} required /></div>
                 </div>
                 {isAdmin ? (
-                  <label className="outage-toggle">
-                    <input type="checkbox" checked={outNotified} onChange={e => setOutNotified(e.target.checked)} />
-                    <span>ทำประกาศดับไฟแล้ว</span>
-                  </label>
+                  plan?.outage ? (
+                    <NoticeSection compact plan={plan} profile={profile} supabase={supabase} onNotifiedChange={setOutNotified} />
+                  ) : (
+                    <div className="notice-box">
+                      <b>ประกาศดับไฟ</b>
+                      <p className="muted ne-hint">สร้างประกาศ/หนังสือได้ตอนนี้ จะบันทึกพร้อมแผน ถ้าทำใน Word ข้างนอกแล้วติ๊กช่องด้านล่างได้เลย</p>
+                      {pending.length > 0 && (
+                        <ul className="notice-list">
+                          {pending.map((n, i) => (
+                            <li key={i}><span>{n.kind === "general" ? "ประกาศการไฟฟ้า (ทั่วไป)" : `หนังสือถึง ${(n.data as LineData).to} · ${thaiDate((n.data as LineData).date)}`}</span>
+                              <span className="notice-btns">
+                                <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: n.kind, idx: i })}>เปิด/แก้ไข</button>
+                                <button type="button" className="btn secondary" onClick={() => setPending(pending.filter((_, j) => j !== i))}>ลบ</button>
+                              </span></li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="chips">
+                        {!pending.some(n => n.kind === "general") && <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: "general", idx: -1 })}>+ {KIND_LABEL.general}</button>}
+                        <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: "line", idx: -1 })}>+ {KIND_LABEL.line}</button>
+                      </div>
+                      <label className="outage-toggle notice-tick">
+                        <input type="checkbox" checked={outNotified} onChange={e => setOutNotified(e.target.checked)} />
+                        <span>ทำประกาศดับไฟแล้ว <small className="muted">ต้องติ๊กก่อนจึงจะอนุมัติแผนนี้ได้</small></span>
+                      </label>
+                    </div>
+                  )
                 ) : (
                   <p className="muted" style={{ fontSize: 13, margin: "4px 0" }}>ผู้อนุมัติจะเป็นผู้ทำประกาศดับไฟก่อนอนุมัติแผน</p>
                 )}
@@ -466,6 +521,13 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
               </div>
             )}
           </fieldset>
+          {noticeEd && (
+            <NoticeEditor plan={noticeStub()} kind={noticeEd.kind} notice={null} signers={signers} supabase={supabase} profileId={profile.id} local
+              initial={noticeEd.idx >= 0 ? pending[noticeEd.idx].data : null}
+              seed={noticeEd.kind === "line" ? ((pending.find(n => n.kind === "line")?.data as LineData | undefined) ?? null) : null}
+              onLocal={(kind, data) => setPending(list => noticeEd.idx >= 0 ? list.map((n, i) => (i === noticeEd.idx ? { kind, data } : n)) : [...list, { kind, data }])}
+              onClose={() => setNoticeEd(null)} onSaved={() => undefined} onSignersChanged={() => void loadSigners()} />
+          )}
 
           {cur === "approved" && !isAdmin && (
             <p className="note-box">แผนนี้อนุมัติแล้ว หากแก้ชื่อ วันเวลา สถานที่ ผู้ควบคุม ประเภทงาน หรือทีมงาน แผนจะกลับไปสถานะ “{APPROVALS.pending.label}” เพื่อให้ผู้ดูแลอนุมัติใหม่</p>
