@@ -1542,14 +1542,19 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .notice-paper b { font-weight: 700; }
 .notice-print-host { display: none; }
 @media print {
-  @page npg { size: A4 portrait; margin: 25.4mm; }
-  @page npl { size: A4 portrait; margin: 25.4mm 22.5mm 25.4mm 25.4mm; }
+  /* margin 0 = ไม่มีหัว/ท้ายกระดาษของเบราว์เซอร์ (วันที่ ชื่อไฟล์ ลิงก์ เลขหน้า) ระยะขอบใช้ padding ของกระดาษแทน */
+  @page npg { size: A4 portrait; margin: 0; }
+  @page npl { size: A4 portrait; margin: 0; }
+  body.printing-notice { margin: 0 !important; background: #fff !important; }
   body.printing-notice > *:not(.notice-print-host) { display: none !important; }
   body.printing-notice .notice-print-host { display: block !important; }
   body.printing-notice .notice-print-host:has(.np-general) { page: npg; }
   body.printing-notice .notice-print-host:has(.np-line) { page: npl; }
-  body.printing-notice .notice-paper { width: auto; height: auto; min-height: 0; overflow: visible; padding: 0 !important; box-shadow: none; }
-  body.printing-notice .np-foot { position: static; margin-top: 24px; }
+  body.printing-notice .notice-paper { width: 210mm; height: auto; min-height: 296.5mm; overflow: visible; box-shadow: none; break-inside: auto; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  body.printing-notice .np-foot { position: fixed; left: 96px; bottom: 33px; }
+  /* เว้นที่ให้ผู้อนุมัติเซ็นชื่อ */
+  body.printing-notice .np-sign { margin-top: 88px; }
+  body.printing-notice .notice-paper { padding-top: 56px; padding-bottom: 70px; box-sizing: border-box; height: 296.5mm; min-height: 0; overflow: hidden; }
 }
 
 /* แบบฟอร์มประกาศที่แอดมินอัปโหลด */
