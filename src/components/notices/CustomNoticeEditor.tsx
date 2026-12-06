@@ -7,46 +7,50 @@ import { downloadBlob } from "@/lib/plan-image";
 import { isTime, splitLocal, todayIso } from "@/lib/notice";
 import type { CustomNotice, NoticeTemplate, Signer } from "@/lib/notice";
 import { analyzeTemplate, buildFromTemplate, emptyRow, missing } from "@/lib/notice-template";
-import type { Row, Schema, TNode } from "@/lib/notice-template";
+import type { Row, Schema, TNode, TemplateSettings } from "@/lib/notice-template";
 import { fetchTemplateBytes } from "@/lib/notice-template-db";
 import type { WorkPlan } from "@/types/plan";
 
 type Props = {
   plan: WorkPlan; template: NoticeTemplate; notice: CustomNotice | null; signers: Signer[];
   supabase: SupabaseClient; profileId: string; onClose: () => void; onSaved: () => void;
+  /** แผนยังไม่ถูกบันทึก: ไม่บันทึกลงฐานข้อมูล ส่งค่ากลับให้ฟอร์มสร้างแผน */
+  local?: boolean; initial?: { values: Row; signer: { name: string; position: string } } | null;
+  onLocal?: (v: { values: Row; signer: { name: string; position: string } }) => void;
 };
 
-function Fields({ nodes, row, onChange, prefill, idp }: { nodes: TNode[]; row: Row; onChange: (r: Row) => void; prefill: Record<string, string>; idp: string }) {
+function Fields({ nodes, row, onChange, prefill, idp, st }: { nodes: TNode[]; row: Row; onChange: (r: Row) => void; prefill: Record<string, string>; idp: string; st: TemplateSettings }) {
   const setV = (k: string, v: string | Row[]) => onChange({ ...row, [k]: v });
   return (
     <>
       {nodes.map(n => {
         const id = `${idp}-${n.name}`;
+        const cfg = st.fields?.[n.name]; const star = cfg?.required === false ? "" : " *"; const hint = cfg?.hint ?? "";
         if (n.kind === "field") {
           const v = String(row[n.name] ?? "");
-          if (n.type === "date" || n.type === "datefull") return <div className="field" key={n.name}><label htmlFor={id}>{n.name}</label><input id={id} type="date" value={v} onChange={e => setV(n.name, e.target.value)} /></div>;
+          if (n.type === "date" || n.type === "datefull") return <div className="field" key={n.name}><label htmlFor={id}>{n.name}{star}</label><input id={id} type="date" value={v} onChange={e => setV(n.name, e.target.value)} /></div>;
           if (n.type === "time") {
             const bad = v !== "" && !isTime(v);
-            return <div className="field" key={n.name}><label htmlFor={id}>{n.name}</label>
-              <input id={id} className={bad ? "ne-bad" : ""} inputMode="numeric" placeholder="09:00" maxLength={5} value={v} onChange={e => setV(n.name, e.target.value.replace(/[^\d:.]/g, ""))} /></div>;
+            return <div className="field" key={n.name}><label htmlFor={id}>{n.name}{star}</label>
+              <input id={id} className={bad ? "ne-bad" : ""} inputMode="numeric" placeholder={hint || "09:00"} maxLength={5} value={v} onChange={e => setV(n.name, e.target.value.replace(/[^\d:.]/g, ""))} /></div>;
           }
-          return <div className="field" key={n.name}><label htmlFor={id}>{n.name}</label><input id={id} value={v} onChange={e => setV(n.name, e.target.value)} /></div>;
+          return <div className="field" key={n.name}><label htmlFor={id}>{n.name}{star}</label><input id={id} value={v} placeholder={hint} onChange={e => setV(n.name, e.target.value)} /></div>;
         }
-        if (n.lines) return <div className="field" key={n.name}><label htmlFor={id}>{n.name} (บรรทัดละ 1 รายการ)</label>
-          <textarea id={id} value={String(row[n.name] ?? "")} onChange={e => setV(n.name, e.target.value)} /></div>;
+        if (n.lines) return <div className="field" key={n.name}><label htmlFor={id}>{n.name}{star} (บรรทัดละ 1 รายการ)</label>
+          <textarea id={id} placeholder={hint} value={String(row[n.name] ?? "")} onChange={e => setV(n.name, e.target.value)} /></div>;
         const rows = (Array.isArray(row[n.name]) ? row[n.name] : []) as Row[];
         return (
           <div key={n.name}>
             {rows.map((r, i) => (
               <fieldset key={i} className="ne-period">
                 <legend>{n.name} ที่ {i + 1}</legend>
-                <Fields nodes={n.nodes} row={r} prefill={prefill} idp={`${id}${i}`} onChange={nr => setV(n.name, rows.map((x, j) => (j === i ? nr : x)))} />
+                <Fields nodes={n.nodes} row={r} prefill={prefill} st={st} idp={`${id}${i}`} onChange={nr => setV(n.name, rows.map((x, j) => (j === i ? nr : x)))} />
                 {rows.length > 1 && <button type="button" className="btn secondary" onClick={() => setV(n.name, rows.filter((_, j) => j !== i))}>ลบ{n.name}นี้</button>}
               </fieldset>
             ))}
             <button type="button" className="btn secondary ne-add" onClick={() => {
               const last = rows[rows.length - 1];
-              setV(n.name, [...rows, { ...emptyRow(n.nodes, prefill, todayIso()), ...(last ? Object.fromEntries(Object.entries(last).filter(([k]) => n.nodes.some(x => x.kind === "field" && x.name === k))) : {}) }]);
+              setV(n.name, [...rows, { ...emptyRow(n.nodes, prefill, todayIso(), st), ...(last ? Object.fromEntries(Object.entries(last).filter(([k]) => n.nodes.some(x => x.kind === "field" && x.name === k))) : {}) }]);
             }}>+ เพิ่ม{n.name}</button>
           </div>
         );
@@ -55,11 +59,12 @@ function Fields({ nodes, row, onChange, prefill, idp }: { nodes: TNode[]; row: R
   );
 }
 
-export function CustomNoticeEditor({ plan, template, notice, signers, supabase, profileId, onClose, onSaved }: Props) {
+export function CustomNoticeEditor({ plan, template, notice, signers, supabase, profileId, onClose, onSaved, local, initial, onLocal }: Props) {
+  const settings = (template.settings ?? {}) as TemplateSettings;
   const [bytes, setBytes] = useState<ArrayBuffer | null>(null);
   const [schema, setSchema] = useState<Schema | null>(null);
   const [values, setValues] = useState<Row>({});
-  const [signer, setSigner] = useState(notice?.data.signer ?? (signers[0] ? { name: signers[0].name, position: signers[0].position } : { name: "", position: "" }));
+  const [signer, setSigner] = useState(initial?.signer ?? notice?.data.signer ?? (signers[0] ? { name: signers[0].name, position: signers[0].position } : { name: "", position: "" }));
   const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<CustomNotice | null>(notice);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -82,7 +87,7 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
         if (off) return;
         if (sc.errors.length) { setErr(sc.errors.join(" / ")); return; }
         setBytes(b); setSchema(sc);
-        setValues(notice ? (notice.data.values as Row) : emptyRow(sc.nodes, prefill, todayIso()));
+        setValues(initial ? initial.values : notice ? (notice.data.values as Row) : emptyRow(sc.nodes, prefill, todayIso(), settings));
       } catch (e) { if (!off) setErr(e instanceof Error ? e.message : "โหลดแบบฟอร์มไม่สำเร็จ"); }
     })();
     return () => { off = true; };
@@ -108,11 +113,12 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
     return () => { off = true; clearTimeout(t); };
   }, [bytes, schema, values, signer, host]);
 
-  const problem = () => (schema ? missing(schema.nodes, values) || (schema.signer && !signer.name ? "กรุณาเลือกผู้ลงนาม" : "") : "ยังโหลดแบบฟอร์มไม่เสร็จ");
+  const problem = () => (schema ? missing(schema.nodes, values, settings) || (schema.signer && !signer.name ? "กรุณาเลือกผู้ลงนาม" : "") : "ยังโหลดแบบฟอร์มไม่เสร็จ");
   const fileName = (ext: string) => `${template.name.replace(/[\\/:*?"<>|]/g, "")}_${todayIso()}.${ext}`;
 
   async function save() {
     setErr(""); setMsg(""); const p = problem(); if (p) { setErr(p); return; }
+    if (local) { onLocal?.({ values, signer }); onClose(); return; }
     setBusy(true);
     const payload = { data: { values, signer }, updated_at: new Date().toISOString() };
     const res = saved
@@ -148,7 +154,7 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
         <div className="ne-grid">
           <div className="ne-form">
             <p className="ne-legend">ช่องด้านล่างมาจากแบบฟอร์มที่อัปโหลด ข้อความอื่นในแบบฟอร์มล็อกตามไฟล์</p>
-            {schema && <Fields nodes={schema.nodes} row={values} onChange={setValues} prefill={prefill} idp="cn" />}
+            {schema && <Fields nodes={schema.nodes} row={values} onChange={setValues} prefill={prefill} st={settings} idp="cn" />}
             {schema?.signer && (
               <div className="field"><label htmlFor="cn-sign">ผู้ลงนาม</label>
                 <select id="cn-sign" value={signers.length ? signerIdx : ""} onChange={e => { const s = signers[Number(e.target.value)]; if (s) setSigner({ name: s.name, position: s.position }); }}>
@@ -159,7 +165,7 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
             {err && <p className="error" role="alert">{err}</p>}
             {msg && <p className="ok-box ne-msg" role="status">{msg}</p>}
             <div className="chips ne-actions">
-              <button className="btn" disabled={busy || !schema} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : saved ? "บันทึกการแก้ไข" : "บันทึกประกาศ"}</button>
+              <button className="btn" disabled={busy || !schema} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึกประกาศ"}</button>
               <button className="btn secondary" disabled={!schema} onClick={() => void word()}>ดาวน์โหลด Word</button>
               <button className="btn secondary" disabled={!schema} onClick={pdf}>ดาวน์โหลด PDF</button>
               <button className="btn secondary" onClick={onClose}>ปิด</button>

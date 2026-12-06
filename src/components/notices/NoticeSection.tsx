@@ -11,9 +11,8 @@ import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
 import { NoticeEditor } from "./NoticeEditor";
 import { CustomNoticeEditor } from "./CustomNoticeEditor";
-import { NoticeTemplateManager } from "./NoticeTemplateManager";
 import { buildFromTemplate } from "@/lib/notice-template";
-import { fetchTemplateBytes } from "@/lib/notice-template-db";
+import { fetchTemplateBytes, loadTemplates as fetchTemplates } from "@/lib/notice-template-db";
 
 type Info = { notified: boolean; notified_at: string | null; notified_source: string | null };
 
@@ -31,7 +30,6 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
   const customs = all.filter((n): n is CustomNotice => n.kind === "custom");
   const [templates, setTemplates] = useState<NoticeTemplate[]>([]);
   const [custom, setCustom] = useState<{ template: NoticeTemplate; notice: CustomNotice | null } | null>(null);
-  const [manager, setManager] = useState(false);
   const [signers, setSigners] = useState<Signer[]>([]);
   const [editor, setEditor] = useState<{ kind: NoticeKind; notice: Notice | null; seed?: LineData | null } | null>(null);
   const [err, setErr] = useState("");
@@ -51,9 +49,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
   }, [supabase]);
 
   const loadTemplates = useCallback(async () => {
-    const { data } = await supabase.from("notice_templates").select("id, key, name, active, sort_order").order("sort_order");
-    setTemplates(((data ?? []) as unknown as { id: string; key: string | null; name: string; active: boolean; sort_order: number }[])
-      .map(t => ({ ...t, has_file: !t.key })));
+    setTemplates(await fetchTemplates(supabase));
   }, [supabase]);
 
   useEffect(() => {
@@ -141,7 +137,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
             {tplOn("line") && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "line", notice: null, seed: letters[0] ? (letters[0].data as LineData) : null })}>
               + {letters.length ? "หนังสือหน่วยงานอื่น" : KIND_LABEL.line}</button>}
             {customTpls.map(t => <button key={t.id} type="button" className="btn secondary" onClick={() => setCustom({ template: t, notice: null })}>+ {t.name}</button>)}
-            <button type="button" className="btn secondary" onClick={() => setManager(true)}>⚙ จัดการแบบฟอร์ม</button>
+            <a className="btn secondary" href="/notices">⚙ จัดการแบบฟอร์ม</a>
           </div>
           <label className="outage-toggle notice-tick">
             <input type="checkbox" checked={info.notified} disabled={busy} onChange={e => void tick(e.target.checked)} />
@@ -157,10 +153,6 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
       {custom && (
         <CustomNoticeEditor plan={plan} template={custom.template} notice={custom.notice} signers={signers}
           supabase={supabase} profileId={profile.id} onClose={() => setCustom(null)} onSaved={() => void loadNotices()} />
-      )}
-      {manager && (
-        <NoticeTemplateManager templates={templates} supabase={supabase} profileId={profile.id}
-          onClose={() => setManager(false)} onChanged={() => void loadTemplates()} />
       )}
       {editor && (
         <NoticeEditor plan={plan} kind={editor.kind} notice={editor.notice} seed={editor.seed} signers={signers}

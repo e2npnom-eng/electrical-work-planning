@@ -6,15 +6,17 @@ import type { NoticeTemplate } from "@/lib/notice";
 import { analyzeTemplate } from "@/lib/notice-template";
 import type { Schema, TNode } from "@/lib/notice-template";
 import { bufferToB64 } from "@/lib/notice-template-db";
+import { TemplateEditor } from "./TemplateEditor";
 
 const MAX = 3 * 1024 * 1024;
 const describe = (nodes: TNode[], ind = ""): string[] =>
   nodes.flatMap(n => n.kind === "field" ? [`${ind}• ${n.name} (${n.type === "text" ? "ข้อความ" : n.type === "time" ? "เวลา" : "วันที่"})`]
     : [`${ind}• ${n.name} — ${n.lines ? "รายการหลายบรรทัด" : "ทำซ้ำได้หลายชุด"}`, ...describe(n.nodes, ind + "   ")]);
 
-export function NoticeTemplateManager({ templates, supabase, profileId, onClose, onChanged }: {
-  templates: NoticeTemplate[]; supabase: SupabaseClient; profileId: string; onClose: () => void; onChanged: () => void;
+export function NoticeTemplateManager({ templates, supabase, profileId, onClose, onChanged, inline }: {
+  templates: NoticeTemplate[]; supabase: SupabaseClient; profileId: string; onClose: () => void; onChanged: () => void; inline?: boolean;
 }) {
+  const [editing, setEditing] = useState<NoticeTemplate | null>(null);
   const [name, setName] = useState("");
   const [file, setFile] = useState<{ b64: string; schema: Schema; fileName: string } | null>(null);
   const [replaceId, setReplaceId] = useState<string | null>(null);
@@ -45,6 +47,19 @@ export function NoticeTemplateManager({ templates, supabase, profileId, onClose,
     if (res.error) { setErr(res.error.message); return; }
     setMsg(replaceId ? "เปลี่ยนไฟล์แบบฟอร์มแล้ว" : "เพิ่มแบบฟอร์มแล้ว"); reset(); onChanged();
   }
+  async function copySample(kind: "general" | "line") {
+    setBusy(true); setErr(""); setMsg("");
+    try {
+      const res = await fetch(`/templates/notice-${kind}-sample-placeholders.docx`);
+      if (!res.ok) throw new Error("โหลดแม่แบบตัวอย่างไม่สำเร็จ");
+      const b64 = bufferToB64(await res.arrayBuffer());
+      const nm = (kind === "general" ? "ประกาศการไฟฟ้า (ทั่วไป)" : "หนังสือแจ้งหน่วยงาน (เฉพาะไลน์)") + " - สำเนาแก้ไขได้";
+      const { error } = await supabase.from("notice_templates").insert({ name: nm, file_b64: b64, sort_order: templates.length + 1, created_by: profileId });
+      if (error) throw new Error(error.message);
+      setMsg("สร้างสำเนาแล้ว กด “แก้ไขเนื้อหา” เพื่อแก้ข้อความ"); onChanged();
+    } catch (e) { setErr(e instanceof Error ? e.message : "สร้างสำเนาไม่สำเร็จ"); }
+    setBusy(false);
+  }
   async function toggle(t: NoticeTemplate) {
     if (t.active && templates.filter(x => x.active).length <= 1) { setErr("ต้องเปิดใช้แบบฟอร์มอย่างน้อย 1 แบบ"); return; }
     const { error } = await supabase.from("notice_templates").update({ active: !t.active, updated_at: new Date().toISOString() }).eq("id", t.id);
@@ -63,12 +78,12 @@ export function NoticeTemplateManager({ templates, supabase, profileId, onClose,
   }
 
   return (
-    <div className="overlay notice-overlay" role="dialog" aria-modal="true" aria-label="จัดการแบบฟอร์มประกาศ">
-      <section className="modal notice-modal tpl-modal">
-        <div className="modal-head"><div><h2>แบบฟอร์มประกาศดับไฟ</h2><p className="muted ne-sub">เพิ่มแบบใหม่ ปิดแบบเก่า หรือเปลี่ยนไฟล์แบบฟอร์ม</p></div>
+    <div className={inline ? "tpl-inline" : "overlay notice-overlay"} role={inline ? undefined : "dialog"} aria-modal={inline ? undefined : true} aria-label="จัดการแบบฟอร์มประกาศ">
+      <section className={inline ? "" : "modal notice-modal tpl-modal"}>
+        {!inline && <div className="modal-head"><div><h2>แบบฟอร์มประกาศดับไฟ</h2><p className="muted ne-sub">เพิ่มแบบใหม่ ปิดแบบเก่า หรือเปลี่ยนไฟล์แบบฟอร์ม</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="ปิด">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-          </button></div>
+          </button></div>}
 
         <ul className="notice-list">
           {templates.map(t => (
@@ -76,6 +91,7 @@ export function NoticeTemplateManager({ templates, supabase, profileId, onClose,
               <span className="notice-btns">
                 <button type="button" className="btn secondary" onClick={() => void toggle(t)}>{t.active ? "ปิดใช้งาน" : "เปิดใช้งาน"}</button>
                 {!t.key && <>
+                  <button type="button" className="btn secondary" onClick={() => setEditing(t)}>แก้ไขเนื้อหา</button>
                   <button type="button" className="btn secondary" onClick={() => void rename(t)}>เปลี่ยนชื่อ</button>
                   <button type="button" className="btn secondary" onClick={() => { setReplaceId(t.id); setFile(null); inp.current?.click(); }}>เปลี่ยนไฟล์</button>
                   <button type="button" className="btn secondary" onClick={() => void del(t)}>ลบ</button>
@@ -86,7 +102,11 @@ export function NoticeTemplateManager({ templates, supabase, profileId, onClose,
 
         <div className="notice-box no-img">
           <b>{replaceId ? `เปลี่ยนไฟล์ของ “${templates.find(t => t.id === replaceId)?.name}”` : "เพิ่มแบบฟอร์มใหม่"}</b>
-          <p className="muted ne-hint">ในไฟล์ Word ให้พิมพ์ <code>{"{{ชื่อช่อง}}"}</code> ตรงจุดที่ต้องเปลี่ยนในแต่ละฉบับ แล้วอัปโหลดไฟล์ (.docx) ระบบจะสร้างช่องกรอกให้เอง ส่วนข้อความอื่น รูปแบบ ตัวอักษร โลโก้ ล็อกตามไฟล์</p>
+          <div className="chips">
+            <button type="button" className="btn secondary" disabled={busy} onClick={() => void copySample("general")}>+ สร้างสำเนาจากแบบประกาศทั่วไป เพื่อแก้ไขเอง</button>
+            <button type="button" className="btn secondary" disabled={busy} onClick={() => void copySample("line")}>+ สร้างสำเนาจากแบบหนังสือเฉพาะไลน์ เพื่อแก้ไขเอง</button>
+          </div>
+          <p className="muted ne-hint">หรืออัปโหลดไฟล์ของคุณเอง: ในไฟล์ Word ให้พิมพ์ <code>{"{{ชื่อช่อง}}"}</code> ตรงจุดที่ต้องเปลี่ยนในแต่ละฉบับ แล้วอัปโหลดไฟล์ (.docx) ระบบจะสร้างช่องกรอกให้เอง ส่วนข้อความอื่น รูปแบบ ตัวอักษร โลโก้ ล็อกตามไฟล์</p>
           <details className="tpl-help">
             <summary>วิธีใส่ช่อง (กดดู)</summary>
             <ul>
@@ -114,11 +134,12 @@ export function NoticeTemplateManager({ templates, supabase, profileId, onClose,
           <div className="chips">
             <button type="button" className="btn" disabled={!file || busy} onClick={() => void saveNew()}>{busy ? "กำลังบันทึก..." : replaceId ? "บันทึกไฟล์ใหม่" : "เพิ่มแบบฟอร์ม"}</button>
             {replaceId && <button type="button" className="btn secondary" onClick={reset}>ยกเลิก</button>}
-            <button type="button" className="btn secondary" onClick={onClose}>ปิด</button>
+            {!inline && <button type="button" className="btn secondary" onClick={onClose}>ปิด</button>}
           </div>
           <p className="muted ne-hint">ถ้าเปลี่ยนไฟล์ของแบบที่เคยใช้สร้างประกาศไปแล้ว ประกาศเดิมจะใช้รูปแบบใหม่ตอนดาวน์โหลดครั้งต่อไป ช่องที่ชื่อไม่ตรงจะว่างเปล่า ให้เปิดตรวจสอบก่อน</p>
         </div>
       </section>
+      {editing && <TemplateEditor template={editing} supabase={supabase} onClose={() => setEditing(null)} onSaved={onChanged} />}
     </div>
   );
 }
