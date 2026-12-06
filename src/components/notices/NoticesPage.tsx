@@ -137,7 +137,7 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
                   <tr key={n.id}>
                     <td>{tplName(n)}</td>
                     <td>{p ? <><b>{p.title}</b><br /><small className="muted">{p.outage?.area} · {fmtDate(p.outage!.outage_start)}</small></> : <span className="muted">แผนที่ไม่อยู่ในช่วงที่แสดง</span>}</td>
-                    <td><small>{fmtDate(n.updated_at)}</small></td>
+                    <td><small>{n.updated_at ? fmtDate(n.updated_at) : "-"}</small></td>
                     <td className="notice-btns" style={{ textAlign: "right" }}>
                       <button type="button" className="btn secondary" onClick={() => openNotice(n)}>เปิด/แก้ไข</button>
                       <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>
