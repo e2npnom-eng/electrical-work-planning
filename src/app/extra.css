@@ -1573,3 +1573,24 @@ details.fold[open] > summary { margin-bottom: 4px; }
   @page cnp { size: auto; margin: 0; }
   body.printing-custom .cn-print-host { page: cnp; }
 }
+/* ตัวแก้ไขแบบฟอร์ม + หน้าประกาศดับไฟ */
+.te-modal { max-width: 960px; }
+.te-bar { display: grid; gap: 8px; margin: 8px 0; }
+.te-tool { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.te-tool input, .te-tool select { min-width: 0; flex: 1 1 140px; }
+.te-paras { display: grid; gap: 6px; margin: 8px 0 14px; max-height: 46vh; overflow: auto; padding: 8px; background: #faf8ff; border: 1px solid #e3dcf0; border-radius: 10px; }
+.te-para { display: flex; gap: 8px; align-items: flex-start; }
+.te-pieces { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; align-items: center; }
+.te-piece { max-width: 100%; padding: 4px 6px; }
+.te-chip { font-size: 12px; background: #ebe7f3; border-radius: 6px; padding: 2px 6px; color: #6d6285; }
+.te-pbtn { display: flex; gap: 2px; }
+.te-marker { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; background: #fff3d1; border-radius: 8px; font-size: 13px; }
+.te-field { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid #eee8f6; }
+.te-frow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.te-frow input, .te-frow select { flex: 1 1 150px; min-width: 0; }
+.te-req { display: flex; gap: 4px; align-items: center; font-size: 13px; white-space: nowrap; }
+.np-page-tabs { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; }
+.np-page-tabs button[aria-pressed="true"] { background: var(--primary, #4b2e83); color: #fff; }
+.np-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.np-table th, .np-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eee8f6; vertical-align: top; }
+.np-new { display: grid; gap: 8px; padding: 12px; border: 1px dashed #dcd5ea; border-radius: 12px; margin-bottom: 14px; }
