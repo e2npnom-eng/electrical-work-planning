@@ -14,6 +14,10 @@ import type { EmployeeProfile } from "@/types/employee";
 import type { ApprovalStatus, Conflict, Vehicle, WorkPlan } from "@/types/plan";
 import { fmtPosition } from "@/lib/roster";
 import { NoticeEditor } from "@/components/notices/NoticeEditor";
+import { CustomNoticeEditor } from "@/components/notices/CustomNoticeEditor";
+import { loadTemplates } from "@/lib/notice-template-db";
+import type { NoticeTemplate } from "@/lib/notice";
+import type { Row } from "@/lib/notice-template";
 import { NoticeSection } from "@/components/notices/NoticeSection";
 import { KIND_LABEL, thaiDate } from "@/lib/notice";
 import type { GeneralData, LineData, NoticeKind, Signer } from "@/lib/notice";
@@ -84,6 +88,9 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   // ประกาศดับไฟที่ผู้อนุมัติ(แอดมิน)ร่างไว้ในฟอร์ม จะบันทึกพร้อมแผน (กรณีแผนยังไม่มีข้อมูลดับไฟในระบบ)
   const [pending, setPending] = useState<{ kind: NoticeKind; data: GeneralData | LineData }[]>([]);
   const [signers, setSigners] = useState<Signer[]>([]);
+  const [tpls, setTpls] = useState<NoticeTemplate[]>([]);
+  const [pendingCustom, setPendingCustom] = useState<{ templateId: string; values: Row; signer: { name: string; position: string } }[]>([]);
+  const [customEd, setCustomEd] = useState<{ tpl: NoticeTemplate; idx: number } | null>(null);
   const [noticeEd, setNoticeEd] = useState<{ kind: NoticeKind; idx: number } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -168,7 +175,8 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
     const { data } = await supabase.from("notice_signers").select("id, name, position, sort_order").order("sort_order");
     setSigners((data ?? []) as Signer[]);
   };
-  useEffect(() => { if (isAdmin && outOn) void loadSigners(); }, [isAdmin, outOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isAdmin && outOn) { void loadSigners(); void loadTemplates(supabase).then(setTpls); } }, [isAdmin, outOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tplOn = (key: "general" | "line") => { const t = tpls.find(x => x.key === key); return t ? t.active : true; };
 
   const noticeStub = (): WorkPlan => {
     const iso = (v: string) => { const t = new Date(v); return isNaN(t.getTime()) ? new Date().toISOString() : t.toISOString(); };
@@ -178,8 +186,11 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
     } as unknown as WorkPlan;
   };
   async function savePending(planId: string): Promise<string | null> {
-    if (!outOn || pending.length === 0) return null;
-    const { error } = await supabase.from("outage_notices").insert(pending.map(n => ({ plan_id: planId, kind: n.kind, data: n.data, created_by: profile.id })));
+    if (!outOn || (pending.length === 0 && pendingCustom.length === 0)) return null;
+    const { error } = await supabase.from("outage_notices").insert([
+      ...pending.map(n => ({ plan_id: planId, kind: n.kind, data: n.data, created_by: profile.id })),
+      ...pendingCustom.map(n => ({ plan_id: planId, kind: "custom", template_id: n.templateId, data: { values: n.values, signer: n.signer }, created_by: profile.id }))
+    ]);
     return error ? error.message : null;
   }
 
@@ -492,8 +503,14 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
                     <div className="notice-box">
                       <b>ประกาศดับไฟ</b>
                       <p className="muted ne-hint">สร้างประกาศ/หนังสือได้ตอนนี้ จะบันทึกพร้อมแผน ถ้าทำใน Word ข้างนอกแล้วติ๊กช่องด้านล่างได้เลย</p>
-                      {pending.length > 0 && (
+                      {(pending.length > 0 || pendingCustom.length > 0) && (
                         <ul className="notice-list">
+                          {pendingCustom.map((n, i) => { const t = tpls.find(x => x.id === n.templateId); return (
+                            <li key={`c${i}`}><span>{t?.name ?? "แบบฟอร์มที่อัปโหลด"}</span>
+                              <span className="notice-btns">
+                                <button type="button" className="btn secondary" onClick={() => t && setCustomEd({ tpl: t, idx: i })}>เปิด/แก้ไข</button>
+                                <button type="button" className="btn secondary" onClick={() => setPendingCustom(pendingCustom.filter((_, j) => j !== i))}>ลบ</button>
+                              </span></li>); })}
                           {pending.map((n, i) => (
                             <li key={i}><span>{n.kind === "general" ? "ประกาศการไฟฟ้า (ทั่วไป)" : `หนังสือถึง ${(n.data as LineData).to} · ${thaiDate((n.data as LineData).date)}`}</span>
                               <span className="notice-btns">
@@ -504,8 +521,9 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
                         </ul>
                       )}
                       <div className="chips">
-                        {!pending.some(n => n.kind === "general") && <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: "general", idx: -1 })}>+ {KIND_LABEL.general}</button>}
-                        <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: "line", idx: -1 })}>+ {KIND_LABEL.line}</button>
+                        {!pending.some(n => n.kind === "general") && tplOn("general") && <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: "general", idx: -1 })}>+ {KIND_LABEL.general}</button>}
+                        {tplOn("line") && <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: "line", idx: -1 })}>+ {KIND_LABEL.line}</button>}
+                        {tpls.filter(t => !t.key && t.active).map(t => <button key={t.id} type="button" className="btn secondary" onClick={() => setCustomEd({ tpl: t, idx: -1 })}>+ {t.name}</button>)}
                       </div>
                       <label className="outage-toggle notice-tick">
                         <input type="checkbox" checked={outNotified} onChange={e => setOutNotified(e.target.checked)} />
@@ -521,6 +539,12 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
               </div>
             )}
           </fieldset>
+          {customEd && (
+            <CustomNoticeEditor plan={noticeStub()} template={customEd.tpl} notice={null} signers={signers} supabase={supabase} profileId={profile.id} local
+              initial={customEd.idx >= 0 ? { values: pendingCustom[customEd.idx].values, signer: pendingCustom[customEd.idx].signer } : null}
+              onLocal={v => setPendingCustom(list => customEd.idx >= 0 ? list.map((n, i) => (i === customEd.idx ? { ...n, ...v } : n)) : [...list, { templateId: customEd.tpl.id, ...v }])}
+              onClose={() => setCustomEd(null)} onSaved={() => undefined} />
+          )}
           {noticeEd && (
             <NoticeEditor plan={noticeStub()} kind={noticeEd.kind} notice={null} signers={signers} supabase={supabase} profileId={profile.id} local
               initial={noticeEd.idx >= 0 ? pending[noticeEd.idx].data : null}
