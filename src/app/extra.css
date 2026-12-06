@@ -1537,6 +1537,9 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .np-foot { position: absolute; left: 96px; bottom: 33px; font-size: 7.3px; line-height: 9.6px; color: #000; }
 .np-hl { background: #fff200; }
 
+.np-ws { white-space: pre-wrap; }
+.np-u { text-decoration: underline; }
+.notice-paper b { font-weight: 700; }
 .notice-print-host { display: none; }
 @media print {
   @page npg { size: A4 portrait; margin: 25.4mm; }
