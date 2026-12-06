@@ -44,7 +44,7 @@ function generalXml(tpl: Tpl, d: GeneralData): string {
   const P = tpl.ps;
   const rI = rPr(P[6]), rD = rPr(P[7]), rL = rPr(P[10]), rA = rPr(P[21]), rN = rPr(P[25]), rS = rPr(P[26]);
   const out: string[] = [P[0], P[1], P[2], P[3], P[4], P[5]];
-  out.push(para(P[6], txt(rI, "   " + TXT.genIntro(one(d.area)))));
+  out.push(para(P[6], txt(rI, "   " + TXT.genIntro(one(d.area), one(d.work ?? "")))));
   for (const p of d.periods) {
     out.push(para(P[7], txt(rD, `${thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา ${thaiTime(p.start)} – ${thaiTime(p.end)} น.  `)));
     out.push(P[13]); // หัวข้อ "บริเวณที่ดับไฟ…" (มีระยะห่างหลัง 12pt ตามต้นฉบับ)

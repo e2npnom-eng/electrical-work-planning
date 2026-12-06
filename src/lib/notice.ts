@@ -8,7 +8,7 @@ export type Signer = SignerSnap & { id: string; sort_order: number };
 
 /** ประกาศการไฟฟ้า (ทั่วไป) */
 export type GeneralPeriod = { date: string; start: string; end: string; places: string };
-export type GeneralData = { area: string; announceDate: string; signer: SignerSnap; periods: GeneralPeriod[] };
+export type GeneralData = { work?: string; area: string; announceDate: string; signer: SignerSnap; periods: GeneralPeriod[] };
 /** หนังสือแจ้งหน่วยงาน (เฉพาะไลน์) */
 export type LineData = {
   letterDate: string; to: string; desc: string; date: string; start: string; end: string;
@@ -55,14 +55,17 @@ export const placeList = (text: string) => text.split("\n").map(s => s.trim()).f
 export const signerLines = (s: SignerSnap, spaced = true) => ({ name: spaced ? `( ${s.name.trim()} )` : `(${s.name.trim()})`, position: s.position.split("\n").map(x => x.trim()).filter(Boolean) });
 
 // ---------- ข้อความตายตัว ----------
-const TXT_GEN_A = `${ORG} จะดำเนินการปรับปรุงระบบจำหน่ายไฟฟ้าแรงสูง บริเวณ`;
+export const GEN_WORK = "จะดำเนินการปรับปรุงระบบจำหน่ายไฟฟ้าแรงสูง";
+const TXT_GEN_A = `${ORG} `;
+const TXT_GEN_A2 = " บริเวณ";
 const TXT_GEN_B = " จังหวัดนครพนม เพื่อความปลอดภัยของพนักงานขณะปฏิบัติงาน จึงจำเป็นต้องงดจ่ายกระแสไฟฟ้าเป็นการชั่วคราว โดยมีรายละเอียดการดับไฟปฏิบัติงาน ดังต่อไปนี้";
 export const TXT = {
   genTitle: "ประกาศการไฟฟ้าส่วนภูมิภาค",
   subject: "งดจ่ายกระแสไฟฟ้าเพื่อปฏิบัติงานในระบบจำหน่าย",
   genIntroA: TXT_GEN_A,
+  genIntroA2: TXT_GEN_A2,
   genIntroB: TXT_GEN_B,
-  genIntro: (area: string) => `${TXT_GEN_A}${area}${TXT_GEN_B}`,
+  genIntro: (area: string, work?: string) => `${TXT_GEN_A}${(work ?? "").trim() || GEN_WORK}${TXT_GEN_A2}${area}${TXT_GEN_B}`,
   genAreaHead: "บริเวณที่ดับไฟเพื่อปฏิบัติงาน",
   genBody: "การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม จึงขอความร่วมมือมายังท่าน หากมีผู้ป่วยในความดูแลที่มีความจำเป็นต้องใช้เครื่องมือ หรืออุปกรณ์ที่ต้องใช้ไฟฟ้าตลอดเวลา โปรดแจ้งสถานที่กับการไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม ทราบก่อนถึงกำหนดการดับไฟ แต่ถ้าหากดำเนินการล่าช้ากว่ากำหนดต้องขออภัยมา ณ โอกาสนี้ด้วยเพื่อความปลอดภัยแก่ผู้ปฏิบัติงานในระบบจำหน่ายของการไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม และหากจำเป็นต้องเดินเครื่องกำเนิดไฟฟ้าสำรองภายในของท่าน ต้องมีอุปกรณ์ป้องกันมิให้กระแสไฟฟ้าย้อนกลับเข้าระบบจำหน่ายของการไฟฟ้าส่วนภูมิภาค ซึ่งถ้าหากเกิดอันตรายจากสาเหตุดังกล่าวท่านต้องรับผิดชอบตามแต่กรณี",
   genEnd: "ทั้งนี้ หากการดำเนินงานแล้วเสร็จก่อนกำหนดเวลา จะทำการจ่ายกระแสไฟฟ้าคืนก่อนช่วงเวลาที่ประกาศ",
@@ -84,3 +87,10 @@ export function noticeFileName(kind: NoticeKind, data: GeneralData | LineData, e
   const to = d.to.replace(/[\\/:*?"<>|]/g, "").trim().slice(0, 40) || "หน่วยงาน";
   return `หนังสือแจ้งดับไฟ_${to}_${d.date || todayIso()}.${ext}`;
 }
+
+/** ประกาศที่สร้างจากแบบฟอร์มที่แอดมินอัปโหลด (data.values = ค่าที่กรอก, data.signer = ผู้ลงนาม) */
+export type CustomNotice = {
+  id: string; plan_id: string; kind: "custom"; template_id: string; updated_at: string;
+  data: { values: Record<string, unknown>; signer: SignerSnap };
+};
+export type NoticeTemplate = { id: string; key: string | null; name: string; active: boolean; sort_order: number; has_file: boolean };
