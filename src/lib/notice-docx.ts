@@ -72,7 +72,7 @@ function lineXml(tpl: Tpl, d: LineData): string {
   out.push(para(P[13],
     tab(n) +
     txt(n, TXT.letterLead + "จะทำการ" + one(d.desc)) +
-    txt(b, ` ใน${thaiDateFull(d.date)} ตั้งแต่เวลา ${thaiTime(d.start)} – ${thaiTime(d.end)} น.`) +
+    txt(b, ` ใน${thaiDateFull(d.date)}${" ".repeat(12)}ตั้งแต่เวลา ${thaiTime(d.start)} – ${thaiTime(d.end)} น.`) +
     txt(n, " ซึ่งจะมีผลกระทบต่อ ") +
     txt(b, "ผู้ใช้ไฟฟ้าในพื้นที่ " + one(d.affected))));
   for (let i = 14; i <= 21; i++) out.push(P[i]);
