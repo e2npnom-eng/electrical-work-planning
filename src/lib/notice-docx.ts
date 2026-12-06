@@ -1,116 +1,94 @@
-import {
-  AlignmentType, Document, Footer, ImageRun, Packer, Paragraph, TabStopType, TextRun
-} from "docx";
-import {
-  ORG, LETTER_NO, TXT, placeList, signerLines, thaiDate, thaiDateFull, thaiTime
-} from "./notice";
+import JSZip from "jszip";
+import { TXT, placeList, signerLines, thaiDate, thaiDateFull, thaiTime } from "./notice";
 import type { GeneralData, LineData, NoticeKind } from "./notice";
 
-/** สร้างไฟล์ Word (.docx) ของประกาศ/หนังสือ จากข้อมูลที่กรอก (ฟอนต์ TH SarabunPSK 16 ตามต้นฉบับ กฟภ.) */
-const FONT = "TH SarabunPSK";
-const SZ = 32; // 16pt
-const LOGO_W = 130, LOGO_H = 109; // px (353x296 ย่อ)
+/**
+ * สร้างไฟล์ Word (.docx) โดยใช้ "ไฟล์ตัวอย่างจริง" เป็นแม่แบบ (public/templates/*.docx)
+ * แล้วเปลี่ยนเฉพาะข้อความในส่วนที่ไฮไลต์เหลืองเท่านั้น
+ * ย่อหน้า/รูปแบบ/ตัวหนา/ขีดเส้นใต้/ช่องไฟ/โลโก้/ท้ายกระดาษ/ขนาดกระดาษ คงตามต้นฉบับทุกประการ
+ */
+const MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-const run = (text: string, o: { bold?: boolean; size?: number } = {}) =>
-  new TextRun({ text, font: FONT, size: o.size ?? SZ, bold: o.bold });
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const one = (s: string) => s.replace(/\s*\n\s*/g, " ").trim();
+const T = (t: string) => `<w:t xml:space="preserve">${esc(t)}</w:t>`;
 
-async function loadLogo(): Promise<Uint8Array | null> {
-  try {
-    const r = await fetch("/notice-logo.png");
-    if (!r.ok) return null;
-    return new Uint8Array(await r.arrayBuffer());
-  } catch { return null; }
+type Tpl = { head: string; ps: string[]; tail: string };
+
+function split(xml: string): Tpl {
+  const bs = xml.indexOf("<w:body>") + "<w:body>".length;
+  const se = xml.lastIndexOf("<w:sectPr");
+  const body = xml.slice(bs, se);
+  const ps = body.match(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g) || [];
+  if (ps.join("") !== body) throw new Error("แม่แบบ Word มีโครงสร้างที่ไม่รองรับ");
+  return { head: xml.slice(0, bs), ps, tail: xml.slice(se) };
+}
+const pPr = (p: string) => (p.match(/<w:pPr>[\s\S]*?<\/w:pPr>/) || [""])[0];
+/** rPr ของ run แรกในย่อหน้า (ลบแท็กซ้ำ) */
+function rPr(p: string): string {
+  const m = p.match(/<w:r(?: [^>]*)?>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/);
+  const raw = m ? m[1] : (p.match(/<w:pPr>[\s\S]*?(<w:rPr>[\s\S]*?<\/w:rPr>)\s*<\/w:pPr>/) || [, "<w:rPr/>"])[1]!;
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const t of raw.match(/<w:\w+[^>]*\/>/g) || []) { const n = /<w:(\w+)/.exec(t)![1]; if (!seen.has(n)) { seen.add(n); out.push(t); } }
+  return `<w:rPr>${out.join("")}</w:rPr>`;
+}
+const bold = (r: string) =>
+  /<w:b\/>/.test(r) ? r : /<w:rFonts[^>]*\/>/.test(r) ? r.replace(/(<w:rFonts[^>]*\/>)/, "$1<w:b/><w:bCs/>") : r.replace("<w:rPr>", "<w:rPr><w:b/><w:bCs/>");
+const plain = (r: string) => r.replace(/<w:b\/>|<w:bCs\/>/g, "");
+const txt = (r: string, t: string) => `<w:r>${r}${T(t)}</w:r>`;
+const tab = (r: string) => `<w:r>${r}<w:tab/></w:r>`;
+const br = (r: string) => `<w:r>${r}<w:br/></w:r>`;
+const para = (p: string, runs: string) => `<w:p>${pPr(p)}${runs}</w:p>`;
+
+function generalXml(tpl: Tpl, d: GeneralData): string {
+  const P = tpl.ps;
+  const rI = rPr(P[6]), rD = rPr(P[7]), rL = rPr(P[10]), rA = rPr(P[21]), rN = rPr(P[25]), rS = rPr(P[26]);
+  const out: string[] = [P[0], P[1], P[2], P[3], P[4], P[5]];
+  out.push(para(P[6], txt(rI, "   " + TXT.genIntro(one(d.area)))));
+  for (const p of d.periods) {
+    out.push(para(P[7], txt(rD, `${thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา ${thaiTime(p.start)} – ${thaiTime(p.end)} น.  `)));
+    out.push(P[13]); // หัวข้อ "บริเวณที่ดับไฟ…" (มีระยะห่างหลัง 12pt ตามต้นฉบับ)
+    const items = placeList(p.places); if (!items.length) items.push("........");
+    for (const it of items) out.push(para(P[10], txt(rL, it)));
+    out.push(P[17]);
+  }
+  out.push(P[18], P[19], P[20]);
+  out.push(para(P[21], tab(rA) + tab(rA) + txt(rA, "ประกาศ ณ วันที่  " + thaiDate(d.announceDate))));
+  out.push(P[22], P[23], P[24]);
+  out.push(para(P[25], txt(rN, signerLines(d.signer).name)));
+  out.push(para(P[26], signerLines(d.signer).position.map((x, i, a) => (i ? br(rS) : "") + txt(rS, i < a.length - 1 ? x + " " : x)).join("")));
+  return tpl.head + out.join("") + tpl.tail;
 }
 
-function logoPara(data: Uint8Array | null, center: boolean) {
-  return new Paragraph({
-    alignment: center ? AlignmentType.CENTER : AlignmentType.LEFT,
-    spacing: { after: 120 },
-    children: data
-      ? [new ImageRun({ type: "png", data, transformation: { width: LOGO_W, height: LOGO_H } })]
-      : [run(" ")]
-  });
-}
-
-const footer = () => new Footer({
-  children: TXT.footer.map(t => new Paragraph({ spacing: { after: 0 }, children: [run(t, { size: 16 })] }))
-});
-
-const body = (text: string, after = 120) => new Paragraph({
-  alignment: AlignmentType.THAI_DISTRIBUTE, indent: { firstLine: 720 }, spacing: { after }, children: [run(text)]
-});
-
-function sigParas(s: { name: string; position: string }, spaced = true) {
-  const l = signerLines(s, spaced);
-  const out: Paragraph[] = [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 480, after: 0 }, children: [run(l.name)] })];
-  l.position.forEach(p => out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [run(p)] })));
-  return out;
-}
-
-function generalDoc(d: GeneralData, logo: Uint8Array | null): Document {
-  const periods: Paragraph[] = [];
-  d.periods.forEach(p => {
-    periods.push(new Paragraph({
-      alignment: AlignmentType.THAI_DISTRIBUTE, spacing: { before: 120, after: 0 },
-      children: [run(`${thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา ${thaiTime(p.start)} – ${thaiTime(p.end)} น.`, { bold: true })]
-    }));
-    periods.push(new Paragraph({ spacing: { after: 0 }, children: [run(TXT.genAreaHead, { bold: true })] }));
-    const items = placeList(p.places);
-    (items.length ? items : ["........"]).forEach((it, i, arr) => periods.push(new Paragraph({
-      spacing: { after: i === arr.length - 1 ? 120 : 0 }, indent: { left: 720, hanging: 360 },
-      children: [run("-   " + it)]
-    })));
-  });
-  return new Document({
-    creator: ORG, title: TXT.genTitle,
-    styles: { default: { document: { run: { font: FONT, size: SZ } } } },
-    sections: [{
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440, footer: 500 } } },
-      footers: { default: footer() },
-      children: [
-        logoPara(logo, true),
-        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [run(TXT.genTitle, { bold: true })] }),
-        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [run("เรื่อง", { bold: true }), run("    " + TXT.subject, { bold: true })] }),
-        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [run("................................", { bold: true })] }),
-        body(TXT.genIntroA + d.area.trim() + TXT.genIntroB, 120),
-        ...periods,
-        body(TXT.genBody, 120),
-        body(TXT.genEnd, 120),
-        new Paragraph({ spacing: { before: 120, after: 0 }, indent: { left: 2160 }, children: [run(TXT.genDate(d.announceDate))] }),
-        ...sigParas(d.signer)
-      ]
-    }]
-  });
-}
-
-function lineDoc(d: LineData, logo: Uint8Array | null): Document {
-  const tab = [{ type: TabStopType.LEFT, position: 4500 }];
-  return new Document({
-    creator: ORG, title: TXT.letterSubject,
-    styles: { default: { document: { run: { font: FONT, size: SZ } } } },
-    sections: [{
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1440, right: 1275, bottom: 1440, left: 1440, footer: 500 } } },
-      footers: { default: footer() },
-      children: [
-        logoPara(logo, false),
-        new Paragraph({ tabStops: tab, spacing: { after: 0 }, children: [run(`ที่  ${LETTER_NO}`), run("\t" + TXT.letterAddr[0])] }),
-        new Paragraph({ tabStops: tab, spacing: { after: 0 }, children: [run("\t" + TXT.letterAddr[1])] }),
-        new Paragraph({ tabStops: tab, spacing: { after: 120 }, children: [run("\t" + TXT.letterAddr[2])] }),
-        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 240 }, children: [run(thaiDate(d.letterDate))] }),
-        new Paragraph({ spacing: { after: 120 }, children: [run("เรื่อง    " + TXT.letterSubject)] }),
-        new Paragraph({ tabStops: [{ type: TabStopType.LEFT, position: 720 }], spacing: { after: 240 }, children: [run("เรียน\t" + d.to.trim())] }),
-        body(TXT.letterLead + TXT.letterVar(d), 60),
-        body(TXT.letterBody, 240),
-        body(TXT.letterEnd, 240),
-        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 0 }, children: [run(TXT.letterRegards)] }),
-        ...sigParas(d.signer, true)
-      ]
-    }]
-  });
+function lineXml(tpl: Tpl, d: LineData): string {
+  const P = tpl.ps;
+  const rDate = rPr(P[8]), rTo = rPr(P[11]), rB = rPr(P[13]), rSg = rPr(P[22]);
+  const n = plain(rB), b = bold(rB);
+  const out = P.slice(0, 8);
+  out.push(para(P[8], txt(rDate, thaiDate(d.letterDate) + " ")));
+  out.push(P[9], P[10]);
+  out.push(para(P[11], txt(rTo, "เรียน") + tab(rTo) + txt(rTo, one(d.to))));
+  out.push(P[12]);
+  out.push(para(P[13],
+    tab(n) +
+    txt(n, TXT.letterLead + "จะทำการ" + one(d.desc)) +
+    txt(b, ` ใน${thaiDateFull(d.date)} ตั้งแต่เวลา ${thaiTime(d.start)} – ${thaiTime(d.end)} น.`) +
+    txt(n, " ซึ่งจะมีผลกระทบต่อ ") +
+    txt(b, "ผู้ใช้ไฟฟ้าในพื้นที่ " + one(d.affected))));
+  for (let i = 14; i <= 21; i++) out.push(P[i]);
+  const l = signerLines(d.signer);
+  out.push(para(P[22], txt(rSg, l.name) + br(rSg) + l.position.map((x, i) => (i ? " " : "") + x).map(x => txt(rSg, x)).join("")));
+  for (let i = 23; i < P.length; i++) out.push(P[i]);
+  return tpl.head + out.join("") + tpl.tail;
 }
 
 export async function buildNoticeDocx(kind: NoticeKind, data: GeneralData | LineData): Promise<Blob> {
-  const logo = await loadLogo();
-  const doc = kind === "general" ? generalDoc(data as GeneralData, logo) : lineDoc(data as LineData, logo);
-  return Packer.toBlob(doc);
+  const r = await fetch(kind === "general" ? "/templates/notice-general.docx" : "/templates/notice-line.docx");
+  if (!r.ok) throw new Error("โหลดแม่แบบ Word ไม่สำเร็จ");
+  const zip = await JSZip.loadAsync(await r.arrayBuffer());
+  const f = zip.file("word/document.xml");
+  if (!f) throw new Error("แม่แบบ Word ไม่ถูกต้อง");
+  const tpl = split(await f.async("string"));
+  zip.file("word/document.xml", kind === "general" ? generalXml(tpl, data as GeneralData) : lineXml(tpl, data as LineData));
+  return zip.generateAsync({ type: "blob", mimeType: MIME, compression: "DEFLATE" });
 }
