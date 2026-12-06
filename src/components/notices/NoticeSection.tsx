@@ -6,10 +6,14 @@ import { equipmentLabel, fmtDateTime } from "@/lib/plan-meta";
 import { downloadBlob } from "@/lib/plan-image";
 import { buildNoticeDocx } from "@/lib/notice-docx";
 import { KIND_LABEL, noticeFileName, thaiDate } from "@/lib/notice";
-import type { LineData, Notice, NoticeKind, Signer } from "@/lib/notice";
+import type { CustomNotice, LineData, Notice, NoticeKind, NoticeTemplate, Signer } from "@/lib/notice";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
 import { NoticeEditor } from "./NoticeEditor";
+import { CustomNoticeEditor } from "./CustomNoticeEditor";
+import { NoticeTemplateManager } from "./NoticeTemplateManager";
+import { buildFromTemplate } from "@/lib/notice-template";
+import { fetchTemplateBytes } from "@/lib/notice-template-db";
 
 type Info = { notified: boolean; notified_at: string | null; notified_source: string | null };
 
@@ -22,7 +26,12 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
   const o = plan.outage!;
   const isAdmin = profile.role === "admin";
   const [info, setInfo] = useState<Info>({ notified: Boolean(o.notified), notified_at: null, notified_source: null });
-  const [notices, setNotices] = useState<Notice[]>([]);
+  const [all, setAll] = useState<(Notice | CustomNotice)[]>([]);
+  const notices = all.filter((n): n is Notice => n.kind !== "custom");
+  const customs = all.filter((n): n is CustomNotice => n.kind === "custom");
+  const [templates, setTemplates] = useState<NoticeTemplate[]>([]);
+  const [custom, setCustom] = useState<{ template: NoticeTemplate; notice: CustomNotice | null } | null>(null);
+  const [manager, setManager] = useState(false);
   const [signers, setSigners] = useState<Signer[]>([]);
   const [editor, setEditor] = useState<{ kind: NoticeKind; notice: Notice | null; seed?: LineData | null } | null>(null);
   const [err, setErr] = useState("");
@@ -33,18 +42,24 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
     if (data) { const v = data as Info; setInfo(v); onNotifiedChange(Boolean(v.notified)); }
   }, [supabase, plan.id, onNotifiedChange]);
   const loadNotices = useCallback(async () => {
-    const { data } = await supabase.from("outage_notices").select("id, plan_id, kind, data, updated_at").eq("plan_id", plan.id).order("created_at");
-    setNotices((data ?? []) as unknown as Notice[]);
+    const { data } = await supabase.from("outage_notices").select("id, plan_id, kind, template_id, data, updated_at").eq("plan_id", plan.id).order("created_at");
+    setAll((data ?? []) as unknown as (Notice | CustomNotice)[]);
   }, [supabase, plan.id]);
   const loadSigners = useCallback(async () => {
     const { data } = await supabase.from("notice_signers").select("id, name, position, sort_order").order("sort_order");
     setSigners((data ?? []) as Signer[]);
   }, [supabase]);
 
+  const loadTemplates = useCallback(async () => {
+    const { data } = await supabase.from("notice_templates").select("id, key, name, active, sort_order").order("sort_order");
+    setTemplates(((data ?? []) as unknown as { id: string; key: string | null; name: string; active: boolean; sort_order: number }[])
+      .map(t => ({ ...t, has_file: !t.key })));
+  }, [supabase]);
+
   useEffect(() => {
     void loadInfo();
-    if (isAdmin) { void loadNotices(); void loadSigners(); }
-  }, [loadInfo, loadNotices, loadSigners, isAdmin]);
+    if (isAdmin) { void loadNotices(); void loadSigners(); void loadTemplates(); }
+  }, [loadInfo, loadNotices, loadSigners, loadTemplates, isAdmin]);
 
   async function tick(v: boolean) {
     setErr(""); setBusy(true);
@@ -64,6 +79,17 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
     try { downloadBlob(await buildNoticeDocx(n.kind, n.data), noticeFileName(n.kind, n.data, "docx")); }
     catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
   }
+
+  async function wordCustom(n: CustomNotice) {
+    setErr("");
+    try {
+      const bytes = await fetchTemplateBytes(supabase, n.template_id);
+      const t = templates.find(x => x.id === n.template_id);
+      downloadBlob(await buildFromTemplate(bytes, n.data.values as never, n.data.signer), `${t?.name ?? "ประกาศดับไฟ"}_${n.updated_at.slice(0, 10)}.docx`);
+    } catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
+  }
+  const tplOn = (key: "general" | "line") => { const t = templates.find(x => x.key === key); return t ? t.active : true; };
+  const customTpls = templates.filter(t => !t.key && t.active);
 
   const general = notices.find(n => n.kind === "general") ?? null;
   const letters = notices.filter(n => n.kind === "line");
@@ -90,8 +116,16 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
         <div className="notice-box no-img">
           <b>ประกาศดับไฟ</b>
           <p className="muted ne-hint">เลือกสร้างในระบบได้ทั้ง 2 แบบ ถ้าทำใน Word ข้างนอกแล้ว ติ๊กช่องด้านล่างได้เลย</p>
-          {notices.length > 0 && (
+          {(notices.length > 0 || customs.length > 0) && (
             <ul className="notice-list">
+              {customs.map(n => (
+                <li key={n.id}><span>{templates.find(t => t.id === n.template_id)?.name ?? "แบบฟอร์มที่อัปโหลด"}</span>
+                  <span className="notice-btns">
+                    <button type="button" className="btn secondary" onClick={() => { const t = templates.find(x => x.id === n.template_id); if (t) setCustom({ template: t, notice: n }); }}>เปิด/แก้ไข</button>
+                    <button type="button" className="btn secondary" onClick={() => void wordCustom(n)}>Word</button>
+                    <button type="button" className="btn secondary" onClick={() => void remove(n as unknown as Notice)}>ลบ</button>
+                  </span></li>
+              ))}
               {[...(general ? [general] : []), ...letters].map(n => (
                 <li key={n.id}><span>{label(n)}</span>
                   <span className="notice-btns">
@@ -103,9 +137,11 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
             </ul>
           )}
           <div className="chips">
-            {!general && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "general", notice: null })}>+ {KIND_LABEL.general}</button>}
-            <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "line", notice: null, seed: letters[0] ? (letters[0].data as LineData) : null })}>
-              + {letters.length ? "หนังสือหน่วยงานอื่น" : KIND_LABEL.line}</button>
+            {!general && tplOn("general") && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "general", notice: null })}>+ {KIND_LABEL.general}</button>}
+            {tplOn("line") && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "line", notice: null, seed: letters[0] ? (letters[0].data as LineData) : null })}>
+              + {letters.length ? "หนังสือหน่วยงานอื่น" : KIND_LABEL.line}</button>}
+            {customTpls.map(t => <button key={t.id} type="button" className="btn secondary" onClick={() => setCustom({ template: t, notice: null })}>+ {t.name}</button>)}
+            <button type="button" className="btn secondary" onClick={() => setManager(true)}>⚙ จัดการแบบฟอร์ม</button>
           </div>
           <label className="outage-toggle notice-tick">
             <input type="checkbox" checked={info.notified} disabled={busy} onChange={e => void tick(e.target.checked)} />
@@ -118,6 +154,14 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
         </div>
       )}
 
+      {custom && (
+        <CustomNoticeEditor plan={plan} template={custom.template} notice={custom.notice} signers={signers}
+          supabase={supabase} profileId={profile.id} onClose={() => setCustom(null)} onSaved={() => void loadNotices()} />
+      )}
+      {manager && (
+        <NoticeTemplateManager templates={templates} supabase={supabase} profileId={profile.id}
+          onClose={() => setManager(false)} onChanged={() => void loadTemplates()} />
+      )}
       {editor && (
         <NoticeEditor plan={plan} kind={editor.kind} notice={editor.notice} seed={editor.seed} signers={signers}
           supabase={supabase} profileId={profile.id}
