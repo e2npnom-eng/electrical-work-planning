@@ -1,0 +1,163 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { PLAN_SELECT, fmtDate } from "@/lib/plan-meta";
+import { downloadBlob } from "@/lib/plan-image";
+import { buildNoticeDocx } from "@/lib/notice-docx";
+import { buildFromTemplate } from "@/lib/notice-template";
+import { fetchTemplateBytes, loadTemplates } from "@/lib/notice-template-db";
+import { KIND_LABEL, noticeFileName, thaiDate } from "@/lib/notice";
+import type { CustomNotice, LineData, Notice, NoticeKind, NoticeTemplate, Signer } from "@/lib/notice";
+import type { EmployeeProfile } from "@/types/employee";
+import type { WorkPlan } from "@/types/plan";
+import { CustomNoticeEditor } from "./CustomNoticeEditor";
+import { NoticeEditor } from "./NoticeEditor";
+import { NoticeTemplateManager } from "./NoticeTemplateManager";
+
+type Any = Notice | CustomNotice;
+type Open = { plan: WorkPlan; kind: NoticeKind; notice: Notice | null; seed?: LineData | null } | { plan: WorkPlan; tpl: NoticeTemplate; cnotice: CustomNotice | null };
+
+export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
+  const supabase = useMemo(() => createClient(), []);
+  const [tab, setTab] = useState<"notices" | "forms">("notices");
+  const [plans, setPlans] = useState<WorkPlan[]>([]);
+  const [notices, setNotices] = useState<Any[]>([]);
+  const [templates, setTemplates] = useState<NoticeTemplate[]>([]);
+  const [signers, setSigners] = useState<Signer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [open, setOpen] = useState<Open | null>(null);
+  const [pickTpl, setPickTpl] = useState(""); const [pickPlan, setPickPlan] = useState("");
+
+  const load = useCallback(async () => {
+    const since = new Date(Date.now() - 60 * 86400000).toISOString();
+    const [p, n, s, t] = await Promise.all([
+      supabase.from("work_plans").select(PLAN_SELECT).gte("end_at", since).neq("status", "cancelled").order("start_at", { ascending: false }).limit(300),
+      supabase.from("outage_notices").select("id, plan_id, kind, template_id, data, updated_at").order("updated_at", { ascending: false }),
+      supabase.from("notice_signers").select("id, name, position, sort_order").order("sort_order"),
+      loadTemplates(supabase)
+    ]);
+    if (p.error) setErr(p.error.message);
+    setPlans(((p.data ?? []) as unknown as WorkPlan[]).filter(x => x.outage));
+    setNotices((n.data ?? []) as unknown as Any[]);
+    setSigners((s.data ?? []) as Signer[]);
+    setTemplates(t);
+    setLoading(false);
+  }, [supabase]);
+  useEffect(() => { void load(); }, [load]);
+
+  const planOf = (id: string) => plans.find(p => p.id === id);
+  const activeTpls = templates.filter(t => t.active);
+  const noticeCount = (planId: string) => notices.filter(n => n.plan_id === planId).length;
+  const withoutNotice = plans.filter(p => noticeCount(p.id) === 0 && !p.outage?.notified && p.approval_status !== "draft");
+
+  const tplName = (n: Any) => n.kind === "custom" ? (templates.find(t => t.id === n.template_id)?.name ?? "แบบฟอร์มที่อัปโหลด")
+    : n.kind === "general" ? KIND_LABEL.general : `หนังสือถึง ${(n.data as LineData).to} · ${thaiDate((n.data as LineData).date)}`;
+
+  function startNew(planId: string, tplId: string) {
+    setErr("");
+    const plan = planOf(planId); const t = templates.find(x => x.id === tplId);
+    if (!plan || !t) { setErr("เลือกแบบฟอร์มและแผนงานให้ครบ"); return; }
+    if (t.key === "general") {
+      const ex = notices.find((n): n is Notice => n.plan_id === plan.id && n.kind === "general");
+      setOpen({ plan, kind: "general", notice: ex ?? null });
+    } else if (t.key === "line") {
+      const ls = notices.filter((n): n is Notice => n.plan_id === plan.id && n.kind === "line");
+      setOpen({ plan, kind: "line", notice: null, seed: ls[0] ? (ls[0].data as LineData) : null });
+    } else setOpen({ plan, tpl: t, cnotice: null });
+  }
+  function openNotice(n: Any) {
+    const plan = planOf(n.plan_id); if (!plan) { setErr("ไม่พบแผนงานของประกาศนี้ในช่วงที่แสดง"); return; }
+    if (n.kind === "custom") { const t = templates.find(x => x.id === n.template_id); if (t) setOpen({ plan, tpl: t, cnotice: n }); }
+    else setOpen({ plan, kind: n.kind, notice: n });
+  }
+  async function word(n: Any) {
+    setErr("");
+    try {
+      if (n.kind === "custom") downloadBlob(await buildFromTemplate(await fetchTemplateBytes(supabase, n.template_id), n.data.values as never, n.data.signer), `${tplName(n)}_${n.updated_at.slice(0, 10)}.docx`);
+      else downloadBlob(await buildNoticeDocx(n.kind, n.data), noticeFileName(n.kind, n.data, "docx"));
+    } catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
+  }
+  async function remove(n: Any) {
+    if (!window.confirm("ลบเอกสารฉบับนี้ใช่หรือไม่?")) return;
+    const { error } = await supabase.from("outage_notices").delete().eq("id", n.id);
+    if (error) { setErr(error.message); return; }
+    void load();
+  }
+
+  return (
+    <section className="panel">
+      <h1>ประกาศดับไฟ</h1>
+      <div className="np-page-tabs" role="tablist">
+        <button type="button" className="btn secondary" aria-pressed={tab === "notices"} onClick={() => setTab("notices")}>ประกาศที่สร้างแล้ว</button>
+        <button type="button" className="btn secondary" aria-pressed={tab === "forms"} onClick={() => setTab("forms")}>แบบฟอร์ม</button>
+      </div>
+      {err && <p className="error" role="alert">{err}</p>}
+
+      {tab === "forms" ? (
+        <NoticeTemplateManager inline templates={templates} supabase={supabase} profileId={profile.id} onClose={() => undefined} onChanged={() => void load()} />
+      ) : loading ? <p className="muted">กำลังโหลด...</p> : (
+        <>
+          <div className="np-new">
+            <b>สร้างประกาศใหม่ แล้วจับคู่กับแผนงานที่มีงานดับไฟ</b>
+            <div className="ne-row">
+              <div className="field"><label htmlFor="np-tpl">แบบฟอร์ม</label>
+                <select id="np-tpl" value={pickTpl} onChange={e => setPickTpl(e.target.value)}>
+                  <option value="">— เลือกแบบฟอร์ม —</option>
+                  {activeTpls.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select></div>
+              <div className="field"><label htmlFor="np-plan">แผนงาน (เฉพาะที่มีงานดับไฟ)</label>
+                <select id="np-plan" value={pickPlan} onChange={e => setPickPlan(e.target.value)}>
+                  <option value="">— เลือกแผนงาน —</option>
+                  {plans.map(p => <option key={p.id} value={p.id}>{fmtDate(p.outage!.outage_start)} · {p.title} · {p.outage!.area}{noticeCount(p.id) ? ` (มีประกาศ ${noticeCount(p.id)})` : ""}</option>)}
+                </select></div>
+            </div>
+            <div className="chips"><button type="button" className="btn" onClick={() => startNew(pickPlan, pickTpl)}>เริ่มสร้าง</button></div>
+          </div>
+
+          {withoutNotice.length > 0 && (
+            <>
+              <h2 style={{ fontSize: 16 }}>แผนดับไฟที่ยังไม่ได้ทำประกาศ ({withoutNotice.length})</h2>
+              <table className="np-table"><tbody>
+                {withoutNotice.map(p => (
+                  <tr key={p.id}><td><b>{p.title}</b><br /><small className="muted">{p.outage!.area} · {fmtDate(p.outage!.outage_start)}</small></td>
+                    <td style={{ textAlign: "right" }}><button type="button" className="btn secondary" onClick={() => { setPickPlan(p.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>เลือกแผนนี้</button></td></tr>
+                ))}
+              </tbody></table>
+            </>
+          )}
+
+          <h2 style={{ fontSize: 16, marginTop: 18 }}>ประกาศที่สร้างแล้ว ({notices.length})</h2>
+          {notices.length === 0 ? <p className="muted">ยังไม่มีประกาศ</p> : (
+            <table className="np-table">
+              <thead><tr><th>เอกสาร</th><th>แผนงาน</th><th>แก้ไขล่าสุด</th><th /></tr></thead>
+              <tbody>
+                {notices.map(n => { const p = planOf(n.plan_id); return (
+                  <tr key={n.id}>
+                    <td>{tplName(n)}</td>
+                    <td>{p ? <><b>{p.title}</b><br /><small className="muted">{p.outage?.area} · {fmtDate(p.outage!.outage_start)}</small></> : <span className="muted">แผนที่ไม่อยู่ในช่วงที่แสดง</span>}</td>
+                    <td><small>{fmtDate(n.updated_at)}</small></td>
+                    <td className="notice-btns" style={{ textAlign: "right" }}>
+                      <button type="button" className="btn secondary" onClick={() => openNotice(n)}>เปิด/แก้ไข</button>
+                      <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>
+                      <button type="button" className="btn secondary" onClick={() => void remove(n)}>ลบ</button>
+                    </td>
+                  </tr>); })}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+
+      {open && "kind" in open && (
+        <NoticeEditor plan={open.plan} kind={open.kind} notice={open.notice} seed={open.seed} signers={signers} supabase={supabase} profileId={profile.id}
+          onClose={() => setOpen(null)} onSignersChanged={() => void load()} onSaved={() => void load()} />
+      )}
+      {open && "tpl" in open && (
+        <CustomNoticeEditor plan={open.plan} template={open.tpl} notice={open.cnotice} signers={signers} supabase={supabase} profileId={profile.id}
+          onClose={() => setOpen(null)} onSaved={() => void load()} />
+      )}
+    </section>
+  );
+}
