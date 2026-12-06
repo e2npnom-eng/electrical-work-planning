@@ -25,7 +25,7 @@ function Signature({ s, hl, spaced = true }: { s: { name: string; position: stri
 
 export function NoticePaper({ kind, data, hl }: Props) {
   /* eslint-disable-next-line @next/next/no-img-element */
-  const logo = (center: boolean) => <img className={`np-logo${center ? " np-logo-c" : ""}`} src="/notice-logo.png" alt="การไฟฟ้าส่วนภูมิภาค" width={130} height={109} />;
+  const logo = (center: boolean) => <img className={`np-logo${center ? " np-logo-c" : ""}`} src={center ? "/notice-logo-bw.jpg" : "/notice-logo.png"} alt="การไฟฟ้าส่วนภูมิภาค" width={130} height={109} />;
   const foot = <div className="np-foot">{TXT.footer.map((t, i) => <div key={i}>{t}</div>)}</div>;
 
   if (kind === "general") {
@@ -42,8 +42,8 @@ export function NoticePaper({ kind, data, hl }: Props) {
           const list = items.length ? items : ["........"];
           return (
             <div key={i}>
-              <p className="np-j np-b np-0 np-pre8"><Hl on={hl}>{thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา {thaiTime(p.start)} – {thaiTime(p.end)} น.</Hl></p>
-              <p className="np-b np-0">{TXT.genAreaHead}</p>
+              <p className="np-j np-b np-0 np-pre8 np-u"><Hl on={hl}>{thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา {thaiTime(p.start)} – {thaiTime(p.end)} น.</Hl></p>
+              <p className="np-b np-16">{TXT.genAreaHead}</p>
               {list.map((it, j) => (
                 <p key={j} className={`np-item ${j === list.length - 1 ? "np-8" : "np-0"}`}>-{sp(3)}<Hl on={hl}>{it}</Hl></p>
               ))}
@@ -52,7 +52,7 @@ export function NoticePaper({ kind, data, hl }: Props) {
         })}
         <p className="np-j np-ind np-8">{TXT.genBody}</p>
         <p className="np-j np-ind np-8">{TXT.genEnd}</p>
-        <p className="np-date np-0">ประกาศ ณ วันที่ <Hl on={hl}>{thaiDate(d.announceDate)}</Hl></p>
+        <p className="np-date np-0">ประกาศ ณ วันที่ {"\u00a0"}<Hl on={hl}>{thaiDate(d.announceDate)}</Hl></p>
         <Signature s={d.signer} hl={hl} />
         {foot}
       </div>
@@ -71,9 +71,9 @@ export function NoticePaper({ kind, data, hl }: Props) {
       <p className="np-c np-date2"><Hl on={hl}>{thaiDate(d.letterDate)}</Hl></p>
       <p className="np-8 np-0b">เรื่อง{sp(4)}{TXT.letterSubject}</p>
       <p className="np-16"><span className="np-tab">เรียน</span><Hl on={hl}>{d.to.trim() || "........"}</Hl></p>
-      <p className="np-j np-ind np-4">{TXT.letterLead}<Hl on={hl}>{TXT.letterVar(d)}</Hl></p>
-      <p className="np-j np-ind np-16">{TXT.letterBody}</p>
-      <p className="np-j np-ind np-16">{TXT.letterEnd}</p>
+      <p className="np-ind np-4 np-ws">{TXT.letterLead}จะทำการ<Hl on={hl}>{d.desc.trim()}</Hl><b> <Hl on={hl}>ใน{thaiDateFull(d.date)} ตั้งแต่เวลา {thaiTime(d.start)} – {thaiTime(d.end)} น.</Hl></b> ซึ่งจะมีผลกระทบต่อ <b>ผู้ใช้ไฟฟ้าในพื้นที่ <Hl on={hl}>{d.affected.trim()}</Hl></b></p>
+      <p className="np-ind np-16 np-ws">{TXT.letterBody}</p>
+      <p className="np-ind np-16">{TXT.letterEnd}</p>
       <p className="np-c np-pre8 np-0">{TXT.letterRegards}</p>
       <Signature s={d.signer} hl={hl} spaced />
       {foot}
