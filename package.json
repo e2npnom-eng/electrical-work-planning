@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "jszip": "^3.10.1",
     "docx": "^9.5.0",
     "web-push": "^3.6.7",
     "html-to-image": "^1.11.13",
