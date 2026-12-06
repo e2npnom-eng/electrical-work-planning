@@ -192,29 +192,116 @@ export async function buildFromTemplate(bytes: ArrayBuffer, values: Row, sg: Sig
   return zip.generateAsync({ type: "blob", mimeType: MIME, compression: "DEFLATE" });
 }
 
+export type FieldSetting = { required?: boolean; default?: string; hint?: string };
+export type TemplateSettings = { fields?: Record<string, FieldSetting> };
+
 /** ค่าเริ่มต้นของแต่ละช่อง (prefill = ค่าที่รู้จากแผนงาน เช่น { "พื้นที่": "...", "วันที่ดับไฟ": "2026-12-18" }) */
-export function emptyRow(nodes: TNode[], prefill: Record<string, string>, today: string): Row {
+export function emptyRow(nodes: TNode[], prefill: Record<string, string>, today: string, st: TemplateSettings = {}): Row {
   const r: Row = {};
   for (const n of nodes) {
-    if (n.kind === "field") r[n.name] = prefill[n.name] ?? (n.type === "date" || n.type === "datefull" ? today : "");
-    else r[n.name] = n.lines ? "" : [emptyRow(n.nodes, prefill, today)];
+    if (n.kind === "field") r[n.name] = prefill[n.name] ?? st.fields?.[n.name]?.default ?? (n.type === "date" || n.type === "datefull" ? today : "");
+    else r[n.name] = n.lines ? (st.fields?.[n.name]?.default ?? "") : [emptyRow(n.nodes, prefill, today, st)];
   }
   return r;
 }
 
-export function missing(nodes: TNode[], v: Row, path = ""): string {
+export function missing(nodes: TNode[], v: Row, st: TemplateSettings = {}, path = ""): string {
   for (const n of nodes) {
+    const req = st.fields?.[n.name]?.required !== false;
     if (n.kind === "field") {
       const x = v[n.name]; const s = typeof x === "string" ? x.trim() : "";
-      if (!s) return `${path}กรุณากรอก “${n.name}”`;
+      if (!s) { if (req) return `${path}กรุณากรอก “${n.name}”`; continue; }
       if (n.type === "time" && !isTime(s)) return `${path}“${n.name}” ต้องเป็นรูปแบบ 09:00`;
     } else if (n.lines) {
-      if (!String(v[n.name] ?? "").trim()) return `${path}กรุณากรอก “${n.name}”`;
+      if (req && !String(v[n.name] ?? "").trim()) return `${path}กรุณากรอก “${n.name}”`;
     } else {
       const rows = Array.isArray(v[n.name]) ? (v[n.name] as Row[]) : [];
-      if (!rows.length) return `${path}ต้องมี “${n.name}” อย่างน้อย 1 รายการ`;
-      for (const [i, r] of rows.entries()) { const e = missing(n.nodes, r, `${n.name} ${i + 1}: `); if (e) return e; }
+      if (!rows.length) { if (req) return `${path}ต้องมี “${n.name}” อย่างน้อย 1 รายการ`; continue; }
+      for (const [i, r] of rows.entries()) { const e = missing(n.nodes, r, st, `${n.name} ${i + 1}: `); if (e) return e; }
     }
   }
   return "";
+}
+
+/* ---------------- แก้เนื้อหาแบบฟอร์มในแอป ---------------- */
+export type Piece =
+  | { kind: "text"; idx: number; text: string; bold: boolean; underline: boolean }
+  | { kind: "tab" | "br" | "img" };
+export type ParaView = { item: number; pieces: Piece[]; marker: { open: boolean; name: string } | null };
+
+const T_ANY = /<w:t(?: [^>]*)?>[^<]*<\/w:t>|<w:tab\/>|<w:br(?: [^>]*)?\/>|<w:drawing[\s\S]*?<\/w:drawing>|<w:pict[\s\S]*?<\/w:pict>/g;
+
+export const openDoc = (xml: string): string[] => split(normalize(xml));
+export const joinDoc = (items: string[]) => items.join("");
+
+export function viewParas(items: string[]): ParaView[] {
+  const out: ParaView[] = [];
+  items.forEach((it, item) => {
+    if (!isPara(it)) return;
+    const runs = [...it.matchAll(RUN)].map(m => ({ s: m.index!, e: m.index! + m[0].length, x: m[0] }));
+    const pieces: Piece[] = []; let ti = 0;
+    for (const m of it.matchAll(T_ANY)) {
+      const t = m[0];
+      if (t.startsWith("<w:tab")) pieces.push({ kind: "tab" });
+      else if (t.startsWith("<w:br")) pieces.push({ kind: "br" });
+      else if (t.startsWith("<w:drawing") || t.startsWith("<w:pict")) pieces.push({ kind: "img" });
+      else {
+        const run = runs.find(r => m.index! >= r.s && m.index! < r.e)?.x ?? "";
+        const rp = run.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? "";
+        pieces.push({ kind: "text", idx: ti, text: dec(t.replace(/<[^>]*>/g, "")), bold: /<w:b\/>/.test(rp), underline: /<w:u (?!w:val="none")/.test(rp) });
+        ti++;
+      }
+    }
+    out.push({ item, pieces, marker: marker(it) });
+  });
+  return out;
+}
+
+export function setPiece(items: string[], item: number, idx: number, text: string): string[] {
+  let n = -1;
+  const np = items[item].replace(/<w:t(?: [^>]*)?>[^<]*<\/w:t>/g, m => (++n === idx ? `<w:t xml:space="preserve">${enc(text)}</w:t>` : m));
+  return items.map((x, i) => (i === item ? np : x));
+}
+
+const newPara = (src: string, text = "") => {
+  const rp = src.match(/<w:r(?: [^>]*)?>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/)?.[1] ?? src.match(/<w:pPr>[\s\S]*?(<w:rPr>[\s\S]*?<\/w:rPr>)\s*<\/w:pPr>/)?.[1] ?? "";
+  const ppr = src.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] ?? "";
+  return `<w:p>${ppr}<w:r>${rp}<w:t xml:space="preserve">${enc(text)}</w:t></w:r></w:p>`;
+};
+const markerPara = (t: string) => `<w:p><w:r><w:t xml:space="preserve">${enc(t)}</w:t></w:r></w:p>`;
+
+export const insertParaAfter = (items: string[], item: number): string[] => [...items.slice(0, item + 1), newPara(items[item]), ...items.slice(item + 1)];
+export const duplicatePara = (items: string[], item: number): string[] => [...items.slice(0, item + 1), items[item], ...items.slice(item + 1)];
+export const deleteItem = (items: string[], item: number): string[] => items.filter((_, i) => i !== item);
+
+export function wrapLoop(items: string[], from: number, to: number, name: string): string[] {
+  const out = [...items.slice(0, from), markerPara(`{{#${name}}}`), ...items.slice(from, to + 1), markerPara(`{{/${name}}}`), ...items.slice(to + 1)];
+  return out;
+}
+export function unwrapLoop(items: string[], open: number): string[] {
+  let depth = 1, j = open + 1;
+  for (; j < items.length; j++) { if (!isPara(items[j])) continue; const m = marker(items[j]); if (!m) continue; depth += m.open ? 1 : -1; if (!depth) break; }
+  return items.filter((_, i) => i !== open && i !== j);
+}
+
+const mapTokens = (items: string[], fn: (raw: string) => string) =>
+  items.map(it => (isPara(it) ? it.replace(/(<w:t(?: [^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, a: string, t: string, c: string) => a + enc(dec(t).replace(TOKEN, (_x, raw: string) => `{{${fn(raw)}}}`)) + c) : it));
+export const renameField = (items: string[], from: string, to: string) =>
+  mapTokens(items, raw => { const [n, ...r] = raw.split("|"); const nn = n.trim() === from ? to : n.trim(); const tail = r.length ? "|" + r.join("|").trim() : ""; return raw.startsWith("#") || raw.startsWith("/") ? (raw.slice(1).trim() === from ? raw[0] + to : raw) : nn + tail; });
+export const setFieldType = (items: string[], name: string, type: TType) =>
+  mapTokens(items, raw => {
+    if (raw.startsWith("#") || raw.startsWith("/") || raw === ".") return raw;
+    const [n] = raw.split("|"); if (n.trim() !== name) return raw;
+    const suf = type === "datefull" ? "วันที่เต็ม" : type === "date" ? "วันที่" : type === "time" ? "เวลา" : "ข้อความ";
+    return `${name}|${suf}`;
+  });
+
+export async function rebuildDocx(bytes: ArrayBuffer, items: string[]): Promise<Blob> {
+  const zip = await JSZip.loadAsync(bytes);
+  zip.file("word/document.xml", joinDoc(items));
+  return zip.generateAsync({ type: "blob", mimeType: MIME, compression: "DEFLATE" });
+}
+export async function readDocXml(bytes: ArrayBuffer): Promise<string> {
+  const zip = await JSZip.loadAsync(bytes);
+  return zip.file("word/document.xml")!.async("string");
 }

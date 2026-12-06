@@ -93,4 +93,4 @@ export type CustomNotice = {
   id: string; plan_id: string; kind: "custom"; template_id: string; updated_at: string;
   data: { values: Record<string, unknown>; signer: SignerSnap };
 };
-export type NoticeTemplate = { id: string; key: string | null; name: string; active: boolean; sort_order: number; has_file: boolean };
+export type NoticeTemplate = { id: string; key: string | null; name: string; active: boolean; sort_order: number; has_file: boolean; settings: Record<string, unknown> };

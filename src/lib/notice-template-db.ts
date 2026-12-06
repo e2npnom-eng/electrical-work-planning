@@ -16,3 +16,10 @@ export async function fetchTemplateBytes(supabase: SupabaseClient, id: string): 
   if (error || !b) throw new Error(error?.message ?? "ไม่พบไฟล์แบบฟอร์ม");
   return b64ToBuffer(b);
 }
+
+import type { NoticeTemplate } from "./notice";
+export async function loadTemplates(supabase: SupabaseClient): Promise<NoticeTemplate[]> {
+  const { data } = await supabase.from("notice_templates").select("id, key, name, active, sort_order, settings").order("sort_order");
+  return ((data ?? []) as unknown as { id: string; key: string | null; name: string; active: boolean; sort_order: number; settings: Record<string, unknown> | null }[])
+    .map(t => ({ ...t, settings: t.settings ?? {}, has_file: !t.key }));
+}
