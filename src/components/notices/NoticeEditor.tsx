@@ -201,7 +201,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
     for (const p of list) {
       const res = p.id
         ? await supabase.from("outage_notices").update({ data: p.data, updated_at: new Date().toISOString() }).eq("id", p.id).select("id, plan_id, kind, data, updated_at").single()
-        : await supabase.from("outage_notices").insert({ plan_id: plan.id, kind: "line", data: p.data, created_by: profileId }).select("id, plan_id, kind, data, updated_at").single();
+        : await supabase.from("outage_notices").insert({ plan_id: plan.id || null, kind: "line", data: p.data, created_by: profileId }).select("id, plan_id, kind, data, updated_at").single();
       if (res.error || !res.data) { setBusy(false); setPages([...out, ...list.slice(out.length)]); setErr(res.error?.message ?? "บันทึกไม่สำเร็จ"); return null; }
       last = res.data as unknown as Notice; out.push({ id: last.id, data: p.data });
     }
@@ -220,7 +220,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
     setBusy(true);
     const res = saved
       ? await supabase.from("outage_notices").update({ data, updated_at: new Date().toISOString() }).eq("id", saved.id).select("id, plan_id, kind, data, updated_at").single()
-      : await supabase.from("outage_notices").insert({ plan_id: plan.id, kind, data, created_by: profileId }).select("id, plan_id, kind, data, updated_at").single();
+      : await supabase.from("outage_notices").insert({ plan_id: plan.id || null, kind, data, created_by: profileId }).select("id, plan_id, kind, data, updated_at").single();
     setBusy(false);
     if (res.error || !res.data) { setErr(res.error?.message ?? "บันทึกไม่สำเร็จ"); return null; }
     const n = res.data as unknown as Notice;
@@ -319,7 +319,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
   return (
     <div className="overlay notice-overlay" role="dialog" aria-modal="true" aria-label={KIND_LABEL[kind]}>
       <section className="modal notice-modal">
-        <div className="modal-head"><div><h2>{KIND_LABEL[kind]}</h2><p className="muted ne-sub">แผนงาน: {plan.title}</p></div>
+        <div className="modal-head"><div><h2>{KIND_LABEL[kind]}</h2><p className="muted ne-sub">{plan.id ? `แผนงาน: ${plan.title}` : "ยังไม่ผูกแผนงาน (ผูกทีหลังได้ที่หน้ารายการประกาศ)"}</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="ปิด">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button></div>

@@ -123,7 +123,7 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
     const payload = { data: { values, signer }, updated_at: new Date().toISOString() };
     const res = saved
       ? await supabase.from("outage_notices").update(payload).eq("id", saved.id).select("id, plan_id, kind, template_id, data, updated_at").single()
-      : await supabase.from("outage_notices").insert({ plan_id: plan.id, kind: "custom", template_id: template.id, created_by: profileId, ...payload }).select("id, plan_id, kind, template_id, data, updated_at").single();
+      : await supabase.from("outage_notices").insert({ plan_id: plan.id || null, kind: "custom", template_id: template.id, created_by: profileId, ...payload }).select("id, plan_id, kind, template_id, data, updated_at").single();
     setBusy(false);
     if (res.error || !res.data) { setErr(res.error?.message ?? "บันทึกไม่สำเร็จ"); return; }
     setSaved(res.data as unknown as CustomNotice); onSaved(); setMsg("บันทึกแล้ว");
@@ -147,7 +147,7 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
   return (
     <div className="overlay notice-overlay" role="dialog" aria-modal="true" aria-label={template.name}>
       <section className="modal notice-modal">
-        <div className="modal-head"><div><h2>{template.name}</h2><p className="muted ne-sub">แผนงาน: {plan.title}</p></div>
+        <div className="modal-head"><div><h2>{template.name}</h2><p className="muted ne-sub">{plan.id ? `แผนงาน: ${plan.title}` : "ยังไม่ผูกแผนงาน (ผูกทีหลังได้ที่หน้ารายการประกาศ)"}</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="ปิด">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button></div>
