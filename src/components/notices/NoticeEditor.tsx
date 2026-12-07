@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { downloadBlob } from "@/lib/plan-image";
 import { buildNoticeDocx } from "@/lib/notice-docx";
 import {
-  GEN_WORK, KIND_LABEL, isTime, noticeFileName, splitLocal, todayIso
+  DEFAULT_AMPHOE, DEFAULT_TAMBON, GEN_WORK, KIND_LABEL, cleanPlaceName, composeArea, isTime, noticeFileName, splitLocal, todayIso
 } from "@/lib/notice";
 import type { GeneralData, LineData, Notice, NoticeKind, Signer } from "@/lib/notice";
 import type { WorkPlan } from "@/types/plan";
@@ -23,15 +23,20 @@ type Props = {
 const PAPER_W = 794; // 210mm ที่ 96dpi
 
 function initialData(plan: WorkPlan, kind: NoticeKind, notice: Notice | null, seed: LineData | null | undefined, signers: Signer[], initial?: GeneralData | LineData | null): GeneralData | LineData {
-  if (initial) return JSON.parse(JSON.stringify(initial));
-  if (notice) return JSON.parse(JSON.stringify(notice.data));
+  const legacy = (d: GeneralData | LineData) => { // ประกาศเก่าที่เก็บพื้นที่เป็นข้อความเดียว
+    const g = d as GeneralData;
+    if (kind === "general" && g.village === undefined) g.village = g.area ?? "";
+    return d;
+  };
+  if (initial) return legacy(JSON.parse(JSON.stringify(initial)));
+  if (notice) return legacy(JSON.parse(JSON.stringify(notice.data)));
   const o = plan.outage;
   const s = splitLocal(o?.outage_start ?? plan.start_at);
   const e = splitLocal(o?.outage_end ?? plan.end_at);
   const sg0 = signers[0] ? { name: signers[0].name, position: signers[0].position } : { name: "", position: "" };
   if (kind === "general") {
     return {
-      work: GEN_WORK, area: o?.area ?? plan.location ?? "", announceDate: todayIso(), signer: sg0,
+      work: GEN_WORK, area: composeArea(o?.area ?? plan.location ?? "", "", DEFAULT_AMPHOE[0]), village: o?.area ?? plan.location ?? "", tambon: "", amphoe: DEFAULT_AMPHOE[0], announceDate: todayIso(), signer: sg0,
       periods: [{ date: s.date, start: s.time, end: e.time, places: o?.area ? `ผู้ใช้ไฟ ${o.area}` : "" }]
     } satisfies GeneralData;
   }
@@ -46,7 +51,9 @@ function initialData(plan: WorkPlan, kind: NoticeKind, notice: Notice | null, se
 function problems(kind: NoticeKind, data: GeneralData | LineData): string {
   if (kind === "general") {
     const d = data as GeneralData;
-    if (!d.area.trim()) return "กรุณาระบุบริเวณที่ปรับปรุง";
+    if (!(d.village ?? d.area).trim()) return "กรุณาระบุชื่อบ้านที่ปรับปรุง";
+    if (d.tambon !== undefined && !d.tambon) return "กรุณาเลือกตำบล";
+    if (d.amphoe !== undefined && !d.amphoe) return "กรุณาเลือกอำเภอ";
     if (!d.announceDate) return "กรุณาเลือกวันที่ประกาศ";
     if (!d.signer.name) return "กรุณาเลือกผู้ลงนาม";
     if (!d.periods.length) return "ต้องมีช่วงดับไฟอย่างน้อย 1 ช่วง";
@@ -85,10 +92,42 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
   const [sName, setSName] = useState("");
   const [sPos, setSPos] = useState("");
   const [scale, setScale] = useState(1);
+  type Place = { id?: string; name: string };
+  const [tambons, setTambons] = useState<Place[]>(DEFAULT_TAMBON.map(name => ({ name })));
+  const [amphoes, setAmphoes] = useState<Place[]>(DEFAULT_AMPHOE.map(name => ({ name })));
+  const [showPlaces, setShowPlaces] = useState(false);
+  const [pNew, setPNew] = useState({ tambon: "", amphoe: "" });
   const boxRef = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
 
   useEffect(() => { setHost(document.body); }, []);
+  const loadPlaces = async () => {
+    const { data: rows, error } = await supabase.from("notice_places").select("id, kind, name, sort_order").order("sort_order").order("name");
+    if (error || !rows || rows.length === 0) return; // ยังไม่ได้รัน migration 026 → ใช้รายการเริ่มต้น
+    const r = rows as { id: string; kind: string; name: string }[];
+    setTambons(r.filter(x => x.kind === "tambon").map(x => ({ id: x.id, name: x.name })));
+    setAmphoes(r.filter(x => x.kind === "amphoe").map(x => ({ id: x.id, name: x.name })));
+  };
+  useEffect(() => { void loadPlaces(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const setPlace = (patch: Partial<GeneralData>) => setData(d => {
+    const n = { ...(d as GeneralData), ...patch };
+    n.area = composeArea(n.village ?? "", n.tambon, n.amphoe);
+    return n;
+  });
+  async function addPlace(kind: "tambon" | "amphoe") {
+    const name = cleanPlaceName(kind, pNew[kind]); if (!name) return;
+    const list = kind === "tambon" ? tambons : amphoes;
+    if (list.some(p => p.name === name)) { setErr("มีรายการนี้อยู่แล้ว"); return; }
+    const { error } = await supabase.from("notice_places").insert({ kind, name, sort_order: list.length + 1 });
+    if (error) { setErr(error.message.includes("notice_places") ? "ยังไม่ได้รัน migration 026 ใน Supabase" : error.message); return; }
+    setErr(""); setPNew(v => ({ ...v, [kind]: "" })); await loadPlaces();
+  }
+  async function delPlace(p: Place) {
+    if (!p.id) { setErr("ยังไม่ได้รัน migration 026 ใน Supabase"); return; }
+    const { error } = await supabase.from("notice_places").delete().eq("id", p.id);
+    if (error) { setErr(error.message); return; }
+    setErr(""); await loadPlaces();
+  }
   useLayoutEffect(() => {
     const el = boxRef.current; if (!el) return;
     const calc = () => setScale(Math.min(1, el.clientWidth / PAPER_W));
@@ -188,8 +227,37 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
               <>
                 <div className="field"><label htmlFor="ne-work">รายละเอียดงาน (ย่อหน้าแรก ต่อจากชื่อหน่วยงาน)</label>
                   <textarea id="ne-work" value={g.work ?? GEN_WORK} onChange={e => set<GeneralData>({ work: e.target.value })} /></div>
-                <div className="field"><label htmlFor="ne-area">บริเวณที่ปรับปรุง (ย่อหน้าแรก) *</label>
-                  <input id="ne-area" value={g.area} onChange={e => set<GeneralData>({ area: e.target.value })} placeholder="เช่น บ้านท่าค้อ ตำบลท่าค้อ อำเภอเมืองนครพนม" /></div>
+                <div className="field"><label htmlFor="ne-village">ชื่อบ้าน / บริเวณที่ปรับปรุง (ย่อหน้าแรก) *</label>
+                  <input id="ne-village" value={g.village ?? g.area} onChange={e => setPlace({ village: e.target.value })} placeholder="เช่น บ้านท่าค้อ (คุ้มโคกไก่เฝ่า)" /></div>
+                <div className="ne-row">
+                  <div className="field"><label htmlFor="ne-tambon">ตำบล *</label>
+                    <select id="ne-tambon" value={g.tambon ?? ""} onChange={e => setPlace({ tambon: e.target.value })}>
+                      <option value="">เลือกตำบล</option>
+                      {g.tambon && !tambons.some(p => p.name === g.tambon) && <option value={g.tambon}>ตำบล{g.tambon}</option>}
+                      {tambons.map(p => <option key={p.name} value={p.name}>ตำบล{p.name}</option>)}
+                    </select></div>
+                  <div className="field"><label htmlFor="ne-amphoe">อำเภอ *</label>
+                    <select id="ne-amphoe" value={g.amphoe ?? ""} onChange={e => setPlace({ amphoe: e.target.value })}>
+                      <option value="">เลือกอำเภอ</option>
+                      {g.amphoe && !amphoes.some(p => p.name === g.amphoe) && <option value={g.amphoe}>อำเภอ{g.amphoe}</option>}
+                      {amphoes.map(p => <option key={p.name} value={p.name}>อำเภอ{p.name}</option>)}
+                    </select></div>
+                </div>
+                <button type="button" className="link-btn" onClick={() => setShowPlaces(v => !v)}>{showPlaces ? "ซ่อนการจัดการตำบล/อำเภอ" : "จัดการรายชื่อตำบล/อำเภอ"}</button>
+                {showPlaces && (
+                  <div className="ne-signers">
+                    {(["tambon", "amphoe"] as const).map(k => (
+                      <div key={k}>
+                        <b>{k === "tambon" ? "ตำบล" : "อำเภอ"}</b>
+                        {(k === "tambon" ? tambons : amphoes).map(p => <div key={p.name} className="ne-srow"><span>{k === "tambon" ? "ตำบล" : "อำเภอ"}{p.name}</span>
+                          <button type="button" className="btn secondary" onClick={() => void delPlace(p)}>ลบ</button></div>)}
+                        <input aria-label={k === "tambon" ? "เพิ่มตำบล" : "เพิ่มอำเภอ"} placeholder={k === "tambon" ? "ชื่อตำบลใหม่ เช่น ท่าค้อ" : "ชื่ออำเภอใหม่ เช่น ท่าอุเทน"} value={pNew[k]}
+                          onChange={e => setPNew(v => ({ ...v, [k]: e.target.value }))} />
+                        <button type="button" className="btn secondary" onClick={() => void addPlace(k)}>เพิ่ม{k === "tambon" ? "ตำบล" : "อำเภอ"}</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {g.periods.map((p, i) => (
                   <fieldset key={i} className="ne-period">
                     <legend>ช่วงดับไฟที่ {i + 1}</legend>
