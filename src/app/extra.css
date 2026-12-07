@@ -1590,21 +1590,44 @@ details.fold[open] > summary { margin-bottom: 4px; }
   body.printing-custom .cn-print-host { page: cnp; }
 }
 /* ตัวแก้ไขแบบฟอร์ม + หน้าประกาศดับไฟ */
-.te-modal { max-width: 960px; }
-.te-bar { display: grid; gap: 8px; margin: 8px 0; }
-.te-tool { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.te-tool input, .te-tool select { min-width: 0; flex: 1 1 140px; }
-.te-paras { display: grid; gap: 6px; margin: 8px 0 14px; max-height: 46vh; overflow: auto; padding: 8px; background: #faf8ff; border: 1px solid #e3dcf0; border-radius: 10px; }
-.te-para { display: flex; gap: 8px; align-items: flex-start; }
-.te-pieces { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; align-items: center; }
-.te-piece { max-width: 100%; padding: 4px 6px; }
-.te-chip { font-size: 12px; background: #ebe7f3; border-radius: 6px; padding: 2px 6px; color: #6d6285; }
-.te-pbtn { display: flex; gap: 2px; }
-.te-marker { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; background: #fff3d1; border-radius: 8px; font-size: 13px; }
-.te-field { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid #eee8f6; }
-.te-frow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.te-frow input, .te-frow select { flex: 1 1 150px; min-width: 0; }
-.te-req { display: flex; gap: 4px; align-items: center; font-size: 13px; white-space: nowrap; }
+.te-modal { max-width: min(1500px, 97vw); width: 97vw; }
+.te-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.te-top h2 { margin: 0; }
+.te-topbtn { display: flex; gap: 8px; align-items: center; }
+.te-dirty { font-size: 12.5px; color: #a15c00; background: #fff3d1; border-radius: 999px; padding: 3px 10px; }
+.te-key { padding: 0 6px; border-radius: 4px; }
+.te-key-y { background: #fff200; } .te-key-b { background: #cfe4ff; }
+.te-split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 14px; align-items: start; margin-top: 8px; }
+@media (max-width: 1000px) { .te-split { grid-template-columns: minmax(0, 1fr); } }
+.te-stage { min-width: 0; background: #ebe7f3; border-radius: 12px; padding: 10px; max-height: calc(100vh - 190px); overflow: auto; }
+.te-host.cn-preview { max-height: none; overflow: visible; background: transparent; }
+.te-host .docx-wrapper { background: transparent !important; padding: 0 !important; }
+.te-host .docx-wrapper > section.docx { box-shadow: 0 6px 22px rgba(30, 15, 70, .22); margin: 0 auto 14px !important; }
+.te-host article p.te-hit { cursor: pointer; border-radius: 3px; line-height: 1.3 !important; }
+.te-host article p.te-hit:hover { outline: 1.5px dashed #9b7fd1; }
+.te-host article p.te-sel { outline: 2px solid #6a2fb0 !important; background: rgba(106, 47, 176, .08); }
+.te-tok { background: #fff200; border-radius: 3px; }
+.te-tok.te-loop { background: #cfe4ff; }
+.te-panel { position: sticky; top: 0; background: #fff; border: 1px solid #e3dcf0; border-radius: 12px; max-height: calc(100vh - 190px); overflow: auto; }
+.te-tabs { display: grid; grid-template-columns: 1fr 1fr; position: sticky; top: 0; background: #faf8ff; border-bottom: 1px solid #e3dcf0; z-index: 1; }
+.te-tabs button { border: 0; background: transparent; padding: 10px 6px; font: inherit; font-weight: 600; font-size: 14px; color: #6d6285; cursor: pointer; border-bottom: 3px solid transparent; }
+.te-tabs button.on { color: #4b1d83; border-bottom-color: #6a2fb0; background: #fff; }
+.te-pane { padding: 12px; display: grid; gap: 8px; }
+.te-pane h4 { margin: 10px 0 0; font-size: 13.5px; color: #4b3a78; }
+.te-pane select, .te-pane input:not([type=checkbox]), .te-pane textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.te-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.te-nav .btn { padding: 4px 8px; font-size: 12.5px; min-height: 0; white-space: nowrap; }
+.te-piece { resize: vertical; line-height: 1.5; padding: 6px 8px; font: inherit; font-size: 15px; }
+.te-chip { font-size: 12px; background: #ebe7f3; border-radius: 6px; padding: 2px 8px; color: #6d6285; justify-self: start; }
+.te-ins { display: grid; gap: 6px; }
+.te-acts { display: grid; gap: 6px; }
+.te-acts .btn, .te-ins .btn { min-height: 0; padding: 6px 10px; font-size: 13px; }
+.te-del { color: #a1223b; }
+.te-marker { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; background: #e4f0ff; border-radius: 8px; font-size: 13.5px; }
+.te-field { display: grid; gap: 6px; padding: 10px; border: 1px solid #e3dcf0; border-radius: 10px; background: #faf8ff; }
+.te-fhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.te-fkind { font-size: 12px; color: #6d6285; white-space: nowrap; }
+.te-req { display: flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; }
 .np-page-tabs { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; }
 .np-page-tabs button[aria-pressed="true"] { background: var(--primary, #4b2e83); color: #fff; }
 .np-table { width: 100%; border-collapse: collapse; font-size: 14px; }
