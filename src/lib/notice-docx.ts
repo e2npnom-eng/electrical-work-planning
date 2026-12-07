@@ -59,9 +59,11 @@ function generalXml(tpl: Tpl, d: GeneralData): string {
     const two = p.cols === 2 && items.length > 1 && !!fin;
     // หัวข้อ "บริเวณที่ดับไฟ…" (มีระยะห่างหลัง 12pt ตามต้นฉบับ) — ถ้า 2 คอลัมน์ ปิดส่วนก่อนหน้าที่ย่อหน้านี้
     out.push(two ? withSect(P[13], 1) : P[13]);
-    items.forEach((it, i) => { const pp = para(P[10], txt(rL, it)); out.push(two && i === items.length - 1 ? withSect(pp, 2) : pp); });
+    // 2 คอลัมน์: ช่องว่างใต้รายการเท่ากับช่องว่างใต้หัวข้อ (12pt) แทนย่อหน้าเว้นบรรทัดเล็ก
+    const gap = (pp: string) => pp.replace("<w:jc", '<w:spacing w:after="240"/><w:jc');
+    items.forEach((it, i) => { const pp = para(P[10], txt(rL, it)); out.push(two && i === items.length - 1 ? withSect(gap(pp), 2) : pp); });
     if (two) anyTwo = true;
-    out.push(P[17]);
+    if (!two) out.push(P[17]);
   }
   out.push(P[18], P[19], P[20]);
   out.push(para(P[21], tab(rA) + tab(rA) + txt(rA, "ประกาศ ณ วันที่  " + thaiDateBE(d.announceDate))));
