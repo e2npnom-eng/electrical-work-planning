@@ -18,9 +18,14 @@ type Props = {
   /** แผนยังไม่ถูกบันทึก (ฟอร์มสร้างแผนใหม่): ไม่บันทึกลงฐานข้อมูล แต่ส่งข้อมูลกลับไปให้ฟอร์มเก็บไว้ บันทึกพร้อมแผน */
   initial?: GeneralData | LineData | null; local?: boolean; onLocal?: (kind: NoticeKind, data: GeneralData | LineData) => void;
   onClose: () => void; onSaved: (n: Notice) => void; onSignersChanged: () => void;
-  /** หนังสือเฉพาะไลน์: บันทึกฉบับนี้แล้วเปิดฉบับใหม่ต่อทันที (1 งานส่งหลายหน่วยงาน) */
-  onAddAnother?: (data: LineData) => void;
+  /** หนังสือเฉพาะไลน์หลายฉบับในแผนเดียว (เปิดทีละหน้าเหมือนหนังสือ) */
+  letters?: LinePage[]; startIdx?: number; addNew?: boolean;
+  /** โหมดแผนใหม่: ส่งหนังสือเฉพาะไลน์ทุกฉบับกลับให้ฟอร์ม */
+  onLocalLines?: (list: LineData[]) => void;
 };
+export type LinePage = { id?: string; data: LineData };
+
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
 const PAPER_W = 794; // 210mm ที่ 96dpi
 
@@ -89,8 +94,19 @@ function TimeField({ id, value, onChange }: { id: string; value: string; onChang
     onChange={e => onChange(e.target.value.replace(/[^\d:.]/g, ""))} aria-invalid={bad} />;
 }
 
-export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, onAddAnother }: Props) {
-  const [data, setData] = useState<GeneralData | LineData>(() => initialData(plan, kind, notice, seed, signers, initial));
+export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, letters, startIdx, addNew, onLocalLines }: Props) {
+  const [init] = useState(() => {
+    if (kind !== "line") return null;
+    const base: LinePage[] = letters ? letters.map(x => ({ id: x.id, data: clone(x.data) }))
+      : notice ? [{ id: notice.id, data: clone(notice.data as LineData) }] : initial ? [{ data: clone(initial as LineData) }] : [];
+    const isNew = !!addNew || base.length === 0;
+    if (isNew) base.push({ data: initialData(plan, "line", null, base.length ? base[base.length - 1].data : seed, signers, null) as LineData });
+    return { pages: base, cur: isNew ? base.length - 1 : Math.min(startIdx ?? 0, base.length - 1) };
+  });
+  const [pages, setPages] = useState<LinePage[]>(init?.pages ?? []);
+  const [cur, setCur] = useState(init?.cur ?? 0);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [data, setData] = useState<GeneralData | LineData>(() => init ? init.pages[init.cur].data : initialData(plan, kind, notice, seed, signers, initial));
   const [hl, setHl] = useState(false);
   const [saved, setSaved] = useState<Notice | null>(notice);
   const [busy, setBusy] = useState(false);
@@ -151,7 +167,49 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
   const setPeriod = (i: number, patch: Partial<GeneralData["periods"][number]>) =>
     setData(d => ({ ...(d as GeneralData), periods: (d as GeneralData).periods.map((p, j) => (j === i ? { ...p, ...patch } : p)) }));
 
+  const commit = (): LinePage[] => pages.map((p, i) => (i === cur ? { ...p, data: data as LineData } : p));
+  const goto = (i: number) => { const list = commit(); setPages(list); setCur(i); setData(list[i].data); setErr(""); setMsg(""); };
+  const addPage = () => {
+    const list = commit();
+    const nd = { ...clone(list[cur].data), to: "", affected: "" };
+    list.push({ data: nd }); setPages(list); setCur(list.length - 1); setData(nd); setErr(""); setMsg("");
+  };
+  const removePage = () => {
+    if (pages.length <= 1 || !window.confirm(`ลบหนังสือฉบับที่ ${cur + 1} ?`)) return;
+    const list = commit(); const gone = list[cur];
+    if (gone.id) setRemoved(r => [...r, gone.id as string]);
+    list.splice(cur, 1); const ni = Math.min(cur, list.length - 1);
+    setPages(list); setCur(ni); setData(list[ni].data);
+  };
+  const firstProblem = (list: LinePage[]): { i: number; msg: string } | null => {
+    for (const [i, p] of list.entries()) { const m = problems("line", p.data); if (m) return { i, msg: list.length > 1 ? `ฉบับที่ ${i + 1}: ${m}` : m }; }
+    return null;
+  };
+
+  async function saveLines(): Promise<null> {
+    const list = commit();
+    const bad = firstProblem(list);
+    if (bad) { setPages(list); setCur(bad.i); setData(list[bad.i].data); setErr(bad.msg); return null; }
+    if (local) { if (onLocalLines) onLocalLines(list.map(p => p.data)); else onLocal?.("line", data); onClose(); return null; }
+    setBusy(true);
+    const out: LinePage[] = [];
+    let last: Notice | null = null;
+    for (const p of list) {
+      const res = p.id
+        ? await supabase.from("outage_notices").update({ data: p.data, updated_at: new Date().toISOString() }).eq("id", p.id).select("id, plan_id, kind, data, updated_at").single()
+        : await supabase.from("outage_notices").insert({ plan_id: plan.id, kind: "line", data: p.data, created_by: profileId }).select("id, plan_id, kind, data, updated_at").single();
+      if (res.error || !res.data) { setBusy(false); setPages([...out, ...list.slice(out.length)]); setErr(res.error?.message ?? "บันทึกไม่สำเร็จ"); return null; }
+      last = res.data as unknown as Notice; out.push({ id: last.id, data: p.data });
+    }
+    for (const id of removed) { const { error } = await supabase.from("outage_notices").delete().eq("id", id); if (error) { setBusy(false); setErr(error.message); return null; } }
+    setRemoved([]); setPages(out); setBusy(false);
+    if (last) onSaved(last);
+    setMsg(`บันทึกแล้ว ${out.length} ฉบับ`);
+    return null;
+  }
+
   async function save(): Promise<Notice | null> {
+    if (kind === "line") return saveLines();
     setErr(""); setMsg("");
     const p = problems(kind, data); if (p) { setErr(p); return null; }
     if (local) { onLocal?.(kind, data); onClose(); return null; }
@@ -166,14 +224,6 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
     return n;
   }
 
-  async function addAnother() {
-    setErr(""); setMsg("");
-    const p = problems(kind, data); if (p) { setErr(p); return; }
-    if (local) { onLocal?.(kind, data); onAddAnother?.(data as LineData); return; }
-    const n = await save();
-    if (n) onAddAnother?.(n.data as LineData);
-  }
-
   async function word() {
     setErr(""); setMsg("");
     const p = problems(kind, data); if (p) { setErr(p); return; }
@@ -185,7 +235,8 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
   async function pdf() {
     setErr(""); setMsg("");
-    const p = problems(kind, data); if (p) { setErr(p); return; }
+    if (kind === "line") { const bad = firstProblem(commit()); if (bad) { goto(bad.i); setErr(bad.msg); return; } }
+    else { const p = problems(kind, data); if (p) { setErr(p); return; } }
     try { await document.fonts?.ready; } catch { /* ใช้ฟอนต์สำรอง */ }
     document.title = noticeFileName(kind, data, "pdf").replace(/\.pdf$/, "");
     document.body.classList.add("printing-notice");
@@ -331,15 +382,25 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
             {msg && <p className="ok-box ne-msg" role="status">{msg}</p>}
             <div className="chips ne-actions">
               <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>
-              {kind === "line" && onAddAnother && <button className="btn secondary" disabled={busy} onClick={() => void addAnother()}>บันทึก + เพิ่มหนังสืออีกหน่วยงาน</button>}
-              <button className="btn secondary" disabled={busy} onClick={() => void word()}>ดาวน์โหลด Word</button>
-              <button className="btn secondary" disabled={busy} onClick={() => void pdf()}>ดาวน์โหลด PDF</button>
+              <button className="btn secondary" disabled={busy} onClick={() => void word()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด Word (ฉบับนี้)" : "ดาวน์โหลด Word"}</button>
+              <button className="btn secondary" disabled={busy} onClick={() => void pdf()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด PDF (ทุกฉบับ)" : "ดาวน์โหลด PDF"}</button>
               <button className="btn secondary" onClick={onClose}>ปิด</button>
             </div>
           </div>
 
           <div className="ne-preview" ref={boxRef}>
-            <label className="ne-hl-toggle"><input type="checkbox" checked={hl} onChange={e => setHl(e.target.checked)} /> แสดงสีเหลืองที่ช่องซึ่งแก้ได้</label>
+            <div className="ne-prevbar">
+              <label className="ne-hl-toggle"><input type="checkbox" checked={hl} onChange={e => setHl(e.target.checked)} /> แสดงสีเหลืองที่ช่องซึ่งแก้ได้</label>
+              {kind === "line" && (
+                <div className="ne-pager" role="group" aria-label="เลือกหนังสือแต่ละฉบับ">
+                  <button type="button" className="btn secondary" disabled={cur === 0} onClick={() => goto(cur - 1)} aria-label="ฉบับก่อนหน้า">‹ ก่อนหน้า</button>
+                  <span className="ne-pgno">ฉบับที่ {cur + 1} / {pages.length}</span>
+                  <button type="button" className="btn secondary" disabled={cur >= pages.length - 1} onClick={() => goto(cur + 1)} aria-label="ฉบับถัดไป">ถัดไป ›</button>
+                  <button type="button" className="btn secondary" onClick={addPage}>+ เพิ่มหน้า</button>
+                  {pages.length > 1 && <button type="button" className="btn secondary" onClick={removePage}>ลบหน้านี้</button>}
+                </div>
+              )}
+            </div>
             <div className="ne-scale" style={{ height: 1123 * scale }}>
               <div style={{ width: PAPER_W, transform: `scale(${scale})`, transformOrigin: "top left" }}>
                 <NoticePaper kind={kind} data={data} hl={hl} />
@@ -348,7 +409,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
           </div>
         </div>
       </section>
-      {host && createPortal(<div className="notice-print-host" aria-hidden="true"><NoticePaper kind={kind} data={data} /></div>, host)}
+      {host && createPortal(<div className="notice-print-host" aria-hidden="true">{kind === "line" ? commit().map((p, i) => <NoticePaper key={i} kind="line" data={p.data} />) : <NoticePaper kind={kind} data={data} />}</div>, host)}
     </div>
   );
 }

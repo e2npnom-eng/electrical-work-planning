@@ -31,8 +31,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
   const [templates, setTemplates] = useState<NoticeTemplate[]>([]);
   const [custom, setCustom] = useState<{ template: NoticeTemplate; notice: CustomNotice | null } | null>(null);
   const [signers, setSigners] = useState<Signer[]>([]);
-  const [edKey, setEdKey] = useState(0);
-  const [editor, setEditor] = useState<{ kind: NoticeKind; notice: Notice | null; seed?: LineData | null } | null>(null);
+  const [editor, setEditor] = useState<{ kind: NoticeKind; notice: Notice | null; seed?: LineData | null; startIdx?: number; addNew?: boolean } | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -126,7 +125,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
               {[...(general ? [general] : []), ...letters].map(n => (
                 <li key={n.id}><span>{label(n)}</span>
                   <span className="notice-btns">
-                    <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n })}>เปิด/แก้ไข</button>
+                    <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n, startIdx: Math.max(0, letters.findIndex(x => x.id === n.id)) })}>เปิด/แก้ไข</button>
                     <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>
                     <button type="button" className="btn secondary" onClick={() => void remove(n)}>ลบ</button>
                   </span></li>
@@ -135,7 +134,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
           )}
           <div className="chips">
             {!general && tplOn("general") && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "general", notice: null })}>+ {KIND_LABEL.general}</button>}
-            {tplOn("line") && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "line", notice: null, seed: letters[0] ? (letters[0].data as LineData) : null })}>
+            {tplOn("line") && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "line", notice: null, addNew: true })}>
               + {letters.length ? "หนังสือหน่วยงานอื่น" : KIND_LABEL.line}</button>}
             {customTpls.map(t => <button key={t.id} type="button" className="btn secondary" onClick={() => setCustom({ template: t, notice: null })}>+ {t.name}</button>)}
             <a className="btn secondary" href="/notices">⚙ จัดการแบบฟอร์ม</a>
@@ -156,11 +155,12 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
           supabase={supabase} profileId={profile.id} onClose={() => setCustom(null)} onSaved={() => void loadNotices()} />
       )}
       {editor && (
-        <NoticeEditor key={edKey} plan={plan} kind={editor.kind} notice={editor.notice} seed={editor.seed} signers={signers}
+        <NoticeEditor plan={plan} kind={editor.kind} notice={editor.notice} seed={editor.seed} signers={signers}
           supabase={supabase} profileId={profile.id}
           onClose={() => setEditor(null)} onSignersChanged={() => void loadSigners()}
           onSaved={() => void loadNotices()}
-          onAddAnother={d => { setEdKey(k => k + 1); setEditor({ kind: "line", notice: null, seed: d }); }} />
+          letters={editor.kind === "line" ? letters.map(n => ({ id: n.id, data: n.data as LineData })) : undefined}
+          startIdx={editor.startIdx} addNew={editor.addNew} />
       )}
     </section>
   );
