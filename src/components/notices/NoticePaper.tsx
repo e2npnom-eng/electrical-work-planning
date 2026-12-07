@@ -44,9 +44,11 @@ export function NoticePaper({ kind, data, hl }: Props) {
             <div key={i}>
               <p className="np-j np-b np-0 np-pre8 np-u"><Hl on={hl}>{thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา {thaiRange(p.start, p.end)}</Hl></p>
               <p className="np-b np-16">{TXT.genAreaHead}</p>
-              {list.map((it, j) => (
-                <p key={j} className={`np-item ${j === list.length - 1 ? "np-8" : "np-0"}`}>-{sp(3)}<Hl on={hl}>{it}</Hl></p>
-              ))}
+              <div className={p.cols === 2 && list.length > 1 ? "np-cols2" : undefined}>
+                {list.map((it, j) => (
+                  <p key={j} className={`np-item ${j === list.length - 1 ? "np-8" : "np-0"}`}>-{sp(3)}<Hl on={hl}>{it}</Hl></p>
+                ))}
+              </div>
             </div>
           );
         })}

@@ -280,10 +280,15 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
                     </div>
                     <div className="field"><label htmlFor={`ne-p${i}`}>บริเวณที่ดับไฟ (บรรทัดละ 1 รายการ)</label>
                       <textarea id={`ne-p${i}`} value={p.places} onChange={e => setPeriod(i, { places: e.target.value })} placeholder={"ผู้ใช้ไฟ บ้านท่าค้อทั้งหมู่บ้าน\nองค์การบริหารส่วนตำบลท่าค้อ"} /></div>
+                    <div className="field"><label htmlFor={`ne-c${i}`}>จัดรายการเป็น</label>
+                      <select id={`ne-c${i}`} value={p.cols === 2 ? 2 : 1} onChange={e => setPeriod(i, { cols: e.target.value === "2" ? 2 : 1 })}>
+                        <option value={1}>1 คอลัมน์ (เรียงลงมา)</option>
+                        <option value={2}>2 คอลัมน์ (แบ่งสองฝั่ง)</option>
+                      </select></div>
                     {g.periods.length > 1 && <button type="button" className="btn secondary" onClick={() => set<GeneralData>({ periods: g.periods.filter((_, j) => j !== i) })}>ลบช่วงนี้</button>}
                   </fieldset>
                 ))}
-                <button type="button" className="btn secondary ne-add" onClick={() => { const p = g.periods[g.periods.length - 1]; set<GeneralData>({ periods: [...g.periods, { date: p?.date ?? "", start: p?.start ?? "", end: p?.end ?? "", places: "" }] }); }}>+ เพิ่มช่วงดับไฟ</button>
+                <button type="button" className="btn secondary ne-add" onClick={() => { const p = g.periods[g.periods.length - 1]; set<GeneralData>({ periods: [...g.periods, { date: p?.date ?? "", start: p?.start ?? "", end: p?.end ?? "", places: "", cols: p?.cols }] }); }}>+ เพิ่มช่วงดับไฟ</button>
                 <div className="ne-row">
                   <div className="field"><label htmlFor="ne-ad">ประกาศ ณ วันที่</label><input id="ne-ad" type="date" value={g.announceDate} onChange={e => set<GeneralData>({ announceDate: e.target.value })} /></div>
                 </div>
