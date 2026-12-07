@@ -1,4 +1,4 @@
-import { GEN_FIXED, GEN_WORK, LETTER_NO, TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange } from "@/lib/notice";
+import { GEN_FIXED, GEN_WORK, LETTER_NO, TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork } from "@/lib/notice";
 import type { GeneralData, LineData, NoticeKind } from "@/lib/notice";
 
 /**
@@ -71,7 +71,7 @@ export function NoticePaper({ kind, data, hl }: Props) {
       <p className="np-c np-date2"><Hl on={hl}>{thaiDate(d.letterDate)}</Hl></p>
       <p className="np-8 np-0b">เรื่อง{sp(4)}{TXT.letterSubject}</p>
       <p className="np-16"><span className="np-tab">เรียน</span><Hl on={hl}>{d.to.trim() || "........"}</Hl></p>
-      <p className="np-j np-ind np-4 np-ws">{TXT.letterLead}จะทำการ<Hl on={hl}>{d.desc.trim()}</Hl><b> <Hl on={hl}>ใน{thaiDateFull(d.date)}{sp(12)}ตั้งแต่เวลา {thaiRange(d.start, d.end)}</Hl></b> ซึ่งจะมีผลกระทบต่อ <b>ผู้ใช้ไฟฟ้าในพื้นที่ <Hl on={hl}>{d.affected.trim()}</Hl></b></p>
+      <p className="np-j np-ind np-4 np-ws">{TXT.letterLead}จะทำการ<Hl on={hl}>{lineWork(d)}</Hl><b> <Hl on={hl}>ใน{thaiDateFull(d.date, false)}{sp(12)}ตั้งแต่เวลา {thaiRange(d.start, d.end, false)}</Hl></b> ซึ่งจะมีผลกระทบต่อ <b>ผู้ใช้ไฟฟ้าในพื้นที่ <Hl on={hl}>{d.affected.trim()}</Hl></b></p>
       <p className="np-j np-ind np-16 np-ws">{TXT.letterBody}</p>
       <p className="np-ind np-16">{TXT.letterEnd}</p>
       <p className="np-c np-pre8 np-0">{TXT.letterRegards}</p>

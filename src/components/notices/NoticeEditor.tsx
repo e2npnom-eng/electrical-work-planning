@@ -44,7 +44,8 @@ function initialData(plan: WorkPlan, kind: NoticeKind, notice: Notice | null, se
   return {
     letterDate: todayIso(), to: "",
     desc: `ปรับปรุงระบบจำหน่ายไฟฟ้า เพิ่มประสิทธิภาพการจ่ายไฟ โดยจะดำเนินการ${plan.title}`,
-    date: s.date, start: s.time, end: e.time, affected: "", signer: sg0
+    date: s.date, start: s.time, end: e.time, affected: "", signer: sg0,
+    village: "", tambon: "", amphoe: DEFAULT_AMPHOE[0]
   } satisfies LineData;
 }
 
@@ -68,6 +69,11 @@ function problems(kind: NoticeKind, data: GeneralData | LineData): string {
   if (!d.letterDate) return "กรุณาเลือกวันที่หนังสือ";
   if (!d.to.trim()) return "กรุณาระบุผู้รับ (เรียน)";
   if (!d.desc.trim()) return "กรุณาระบุรายละเอียดงาน";
+  if (d.tambon !== undefined) {
+    if (!(d.village ?? "").trim()) return "กรุณาระบุชื่อบ้าน";
+    if (!d.tambon) return "กรุณาเลือกตำบล";
+    if (!d.amphoe) return "กรุณาเลือกอำเภอ";
+  }
   if (!d.date) return "กรุณาเลือกวันที่ดับไฟ";
   if (!isTime(d.start) || !isTime(d.end)) return "เวลาต้องเป็นรูปแบบ 09:00";
   if (!d.affected.trim()) return "กรุณาระบุผู้ใช้ไฟฟ้าที่ได้รับผลกระทบ";
@@ -109,9 +115,9 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
     setAmphoes(r.filter(x => x.kind === "amphoe").map(x => ({ id: x.id, name: x.name })));
   };
   useEffect(() => { void loadPlaces(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const setPlace = (patch: Partial<GeneralData>) => setData(d => {
-    const n = { ...(d as GeneralData), ...patch };
-    n.area = composeArea(n.village ?? "", n.tambon, n.amphoe);
+  const setPlace = (patch: { village?: string; tambon?: string; amphoe?: string }) => setData(d => {
+    const n = { ...d, ...patch } as GeneralData;
+    if (kind === "general") n.area = composeArea(n.village ?? "", n.tambon, n.amphoe);
     return n;
   });
   async function addPlace(kind: "tambon" | "amphoe") {
@@ -192,6 +198,40 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
     setErr(""); onSignersChanged();
   }
 
+  const placeFields = (
+    <>
+    <div className="ne-row">
+      <div className="field"><label htmlFor="ne-tambon">ตำบล *</label>
+        <select id="ne-tambon" value={g.tambon ?? ""} onChange={e => setPlace({ tambon: e.target.value })}>
+          <option value="">เลือกตำบล</option>
+          {g.tambon && !tambons.some(p => p.name === g.tambon) && <option value={g.tambon}>ตำบล{g.tambon}</option>}
+          {tambons.map(p => <option key={p.name} value={p.name}>ตำบล{p.name}</option>)}
+        </select></div>
+      <div className="field"><label htmlFor="ne-amphoe">อำเภอ *</label>
+        <select id="ne-amphoe" value={g.amphoe ?? ""} onChange={e => setPlace({ amphoe: e.target.value })}>
+          <option value="">เลือกอำเภอ</option>
+          {g.amphoe && !amphoes.some(p => p.name === g.amphoe) && <option value={g.amphoe}>อำเภอ{g.amphoe}</option>}
+          {amphoes.map(p => <option key={p.name} value={p.name}>อำเภอ{p.name}</option>)}
+        </select></div>
+    </div>
+    <button type="button" className="link-btn" onClick={() => setShowPlaces(v => !v)}>{showPlaces ? "ซ่อนการจัดการตำบล/อำเภอ" : "จัดการรายชื่อตำบล/อำเภอ"}</button>
+    {showPlaces && (
+      <div className="ne-signers">
+        {(["tambon", "amphoe"] as const).map(k => (
+          <div key={k}>
+            <b>{k === "tambon" ? "ตำบล" : "อำเภอ"}</b>
+            {(k === "tambon" ? tambons : amphoes).map(p => <div key={p.name} className="ne-srow"><span>{k === "tambon" ? "ตำบล" : "อำเภอ"}{p.name}</span>
+              <button type="button" className="btn secondary" onClick={() => void delPlace(p)}>ลบ</button></div>)}
+            <input aria-label={k === "tambon" ? "เพิ่มตำบล" : "เพิ่มอำเภอ"} placeholder={k === "tambon" ? "ชื่อตำบลใหม่ เช่น ท่าค้อ" : "ชื่ออำเภอใหม่ เช่น ท่าอุเทน"} value={pNew[k]}
+              onChange={e => setPNew(v => ({ ...v, [k]: e.target.value }))} />
+            <button type="button" className="btn secondary" onClick={() => void addPlace(k)}>เพิ่ม{k === "tambon" ? "ตำบล" : "อำเภอ"}</button>
+          </div>
+        ))}
+      </div>
+    )}
+    </>
+  );
+
   const signerSelect = (
     <div className="field"><label htmlFor="ne-sign">ผู้ลงนาม</label>
       <select id="ne-sign" value={signers.length ? signerIdx : ""} onChange={e => { const s = signers[Number(e.target.value)]; if (s) set({ signer: { name: s.name, position: s.position } }); }}>
@@ -229,35 +269,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
                   <textarea id="ne-work" value={g.work ?? GEN_WORK} onChange={e => set<GeneralData>({ work: e.target.value })} /></div>
                 <div className="field"><label htmlFor="ne-village">ชื่อบ้าน / บริเวณที่ปรับปรุง (ย่อหน้าแรก) *</label>
                   <input id="ne-village" value={g.village ?? g.area} onChange={e => setPlace({ village: e.target.value })} placeholder="เช่น บ้านท่าค้อ (คุ้มโคกไก่เฝ่า)" /></div>
-                <div className="ne-row">
-                  <div className="field"><label htmlFor="ne-tambon">ตำบล *</label>
-                    <select id="ne-tambon" value={g.tambon ?? ""} onChange={e => setPlace({ tambon: e.target.value })}>
-                      <option value="">เลือกตำบล</option>
-                      {g.tambon && !tambons.some(p => p.name === g.tambon) && <option value={g.tambon}>ตำบล{g.tambon}</option>}
-                      {tambons.map(p => <option key={p.name} value={p.name}>ตำบล{p.name}</option>)}
-                    </select></div>
-                  <div className="field"><label htmlFor="ne-amphoe">อำเภอ *</label>
-                    <select id="ne-amphoe" value={g.amphoe ?? ""} onChange={e => setPlace({ amphoe: e.target.value })}>
-                      <option value="">เลือกอำเภอ</option>
-                      {g.amphoe && !amphoes.some(p => p.name === g.amphoe) && <option value={g.amphoe}>อำเภอ{g.amphoe}</option>}
-                      {amphoes.map(p => <option key={p.name} value={p.name}>อำเภอ{p.name}</option>)}
-                    </select></div>
-                </div>
-                <button type="button" className="link-btn" onClick={() => setShowPlaces(v => !v)}>{showPlaces ? "ซ่อนการจัดการตำบล/อำเภอ" : "จัดการรายชื่อตำบล/อำเภอ"}</button>
-                {showPlaces && (
-                  <div className="ne-signers">
-                    {(["tambon", "amphoe"] as const).map(k => (
-                      <div key={k}>
-                        <b>{k === "tambon" ? "ตำบล" : "อำเภอ"}</b>
-                        {(k === "tambon" ? tambons : amphoes).map(p => <div key={p.name} className="ne-srow"><span>{k === "tambon" ? "ตำบล" : "อำเภอ"}{p.name}</span>
-                          <button type="button" className="btn secondary" onClick={() => void delPlace(p)}>ลบ</button></div>)}
-                        <input aria-label={k === "tambon" ? "เพิ่มตำบล" : "เพิ่มอำเภอ"} placeholder={k === "tambon" ? "ชื่อตำบลใหม่ เช่น ท่าค้อ" : "ชื่ออำเภอใหม่ เช่น ท่าอุเทน"} value={pNew[k]}
-                          onChange={e => setPNew(v => ({ ...v, [k]: e.target.value }))} />
-                        <button type="button" className="btn secondary" onClick={() => void addPlace(k)}>เพิ่ม{k === "tambon" ? "ตำบล" : "อำเภอ"}</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {placeFields}
                 {g.periods.map((p, i) => (
                   <fieldset key={i} className="ne-period">
                     <legend>ช่วงดับไฟที่ {i + 1}</legend>
@@ -285,6 +297,9 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
                 </div>
                 <div className="field"><label htmlFor="ne-desc">รายละเอียดงาน (ต่อจาก “จะทำการ…”) *</label>
                   <textarea id="ne-desc" value={l.desc} onChange={e => set<LineData>({ desc: e.target.value })} /></div>
+                <div className="field"><label htmlFor="ne-lvillage">ชื่อบ้าน / บริเวณ (ต่อท้ายรายละเอียดงาน) *</label>
+                  <input id="ne-lvillage" value={l.village ?? ""} onChange={e => setPlace({ village: e.target.value })} placeholder="เช่น บ้านสำราญ" /></div>
+                {placeFields}
                 <div className="ne-row">
                   <div className="field"><label htmlFor="ne-date">วันที่ดับไฟ</label><input id="ne-date" type="date" value={l.date} onChange={e => set<LineData>({ date: e.target.value })} /></div>
                   <div className="field"><label htmlFor="ne-t1">ตั้งแต่</label><TimeField id="ne-t1" value={l.start} onChange={v => set<LineData>({ start: v })} /></div>
