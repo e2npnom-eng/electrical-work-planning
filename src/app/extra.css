@@ -1517,7 +1517,7 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .notice-paper .np-logo { display: block; width: 130px; height: 109px; margin: 0 0 8px; }
 .notice-paper .np-logo-c { margin-left: auto; margin-right: auto; }
 .np-c { text-align: center; }
-.np-j { text-align: justify; }
+.np-j { text-align: justify; text-justify: inter-character; } /* เหมือน thaiDistribute ของ Word: กระจายระหว่างตัวอักษร ไม่ใช่เฉพาะที่ช่องว่าง */
 .np-b { font-weight: 700; }
 .np-ind { text-indent: 48px; }
 .np-0 { margin-bottom: 0 !important; }
