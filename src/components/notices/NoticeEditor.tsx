@@ -22,6 +22,8 @@ type Props = {
   letters?: LinePage[]; startIdx?: number; addNew?: boolean;
   /** โหมดแผนใหม่: ส่งหนังสือเฉพาะไลน์ทุกฉบับกลับให้ฟอร์ม */
   onLocalLines?: (list: LineData[]) => void;
+  /** ดูอย่างเดียว (ผู้ใช้ทั่วไป): แก้/บันทึก/เพิ่ม/ลบไม่ได้ แต่พลิกหน้า ดาวน์โหลด Word/PDF ได้ */
+  readOnly?: boolean;
 };
 export type LinePage = { id?: string; data: LineData };
 
@@ -94,7 +96,7 @@ function TimeField({ id, value, onChange }: { id: string; value: string; onChang
     onChange={e => onChange(e.target.value.replace(/[^\d:.]/g, ""))} aria-invalid={bad} />;
 }
 
-export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, letters, startIdx, addNew, onLocalLines }: Props) {
+export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, letters, startIdx, addNew, onLocalLines, readOnly }: Props) {
   const [init] = useState(() => {
     if (kind !== "line") return null;
     const base: LinePage[] = letters ? letters.map(x => ({ id: x.id, data: clone(x.data) }))
@@ -322,8 +324,9 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
         <div className="ne-grid">
           <div className="ne-form">
-            <p className="ne-legend">ข้อความที่ไม่มีช่องให้กรอกล็อกตามแบบของ กฟภ.</p>
+            <p className="ne-legend">{readOnly ? "ดูอย่างเดียว — ดาวน์โหลด Word/PDF ได้" : "ข้อความที่ไม่มีช่องให้กรอกล็อกตามแบบของ กฟภ."}</p>
 
+            <fieldset className="ne-fs" disabled={readOnly}>
             {kind === "general" ? (
               <>
                 <div className="field"><label htmlFor="ne-work">รายละเอียดงาน (ย่อหน้าแรก ต่อจากชื่อหน่วยงาน)</label>
@@ -377,11 +380,12 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
                 <p className="muted ne-fixed">เลขที่หนังสือ มท.5306.46/กฟจ.นพ. และข้อความอื่นล็อกตามแบบ</p>
               </>
             )}
+            </fieldset>
 
             {err && <p className="error" role="alert">{err}</p>}
             {msg && <p className="ok-box ne-msg" role="status">{msg}</p>}
             <div className="chips ne-actions">
-              <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>
+              {!readOnly && <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>}
               <button className="btn secondary" disabled={busy} onClick={() => void word()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด Word (ฉบับนี้)" : "ดาวน์โหลด Word"}</button>
               <button className="btn secondary" disabled={busy} onClick={() => void pdf()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด PDF (ทุกฉบับ)" : "ดาวน์โหลด PDF"}</button>
               <button className="btn secondary" onClick={onClose}>ปิด</button>
@@ -396,8 +400,8 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
                   <button type="button" className="btn secondary" disabled={cur === 0} onClick={() => goto(cur - 1)} aria-label="ฉบับก่อนหน้า">‹ ก่อนหน้า</button>
                   <span className="ne-pgno">ฉบับที่ {cur + 1} / {pages.length}</span>
                   <button type="button" className="btn secondary" disabled={cur >= pages.length - 1} onClick={() => goto(cur + 1)} aria-label="ฉบับถัดไป">ถัดไป ›</button>
-                  <button type="button" className="btn secondary" onClick={addPage}>+ เพิ่มหน้า</button>
-                  {pages.length > 1 && <button type="button" className="btn secondary" onClick={removePage}>ลบหน้านี้</button>}
+                  {!readOnly && <button type="button" className="btn secondary" onClick={addPage}>+ เพิ่มหน้า</button>}
+                  {!readOnly && pages.length > 1 && <button type="button" className="btn secondary" onClick={removePage}>ลบหน้านี้</button>}
                 </div>
               )}
             </div>

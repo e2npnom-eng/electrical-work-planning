@@ -54,7 +54,8 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
 
   useEffect(() => {
     void loadInfo();
-    if (isAdmin) { void loadNotices(); void loadSigners(); void loadTemplates(); }
+    void loadNotices(); void loadSigners();
+    if (isAdmin) void loadTemplates();
   }, [loadInfo, loadNotices, loadSigners, loadTemplates, isAdmin]);
 
   async function tick(v: boolean) {
@@ -108,6 +109,21 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
       </dl>
       </>}
 
+      {!isAdmin && notices.length > 0 && (
+        <div className="notice-box no-img">
+          <b>ประกาศดับไฟ</b>
+          <ul className="notice-list">
+            {[...(general ? [general] : []), ...letters].map(n => (
+              <li key={n.id}><span>{label(n)}</span>
+                <span className="notice-btns">
+                  <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n, startIdx: Math.max(0, letters.findIndex(x => x.id === n.id)) })}>ดู</button>
+                  <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>
+                </span></li>
+            ))}
+          </ul>
+          <p className="muted ne-hint">{info.notified ? "ทำประกาศดับไฟแล้ว" : "ยังไม่ได้ทำประกาศดับไฟ"}</p>
+        </div>
+      )}
       {isAdmin && (
         <div className="notice-box no-img">
           <b>ประกาศดับไฟ</b>
@@ -159,6 +175,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
           supabase={supabase} profileId={profile.id}
           onClose={() => setEditor(null)} onSignersChanged={() => void loadSigners()}
           onSaved={() => void loadNotices()}
+          readOnly={!isAdmin}
           letters={editor.kind === "line" ? letters.map(n => ({ id: n.id, data: n.data as LineData })) : undefined}
           startIdx={editor.startIdx} addNew={editor.addNew} />
       )}
