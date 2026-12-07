@@ -1533,6 +1533,8 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .np-addr { display: grid; grid-template-columns: 300px 1fr; margin-bottom: 8px; }
 .np-tab { display: inline-block; width: 48px; }
 .np-foot { position: absolute; left: 96px; bottom: 33px; font-size: 7.3px; line-height: 9.6px; color: #000; }
+.np-cols2 { column-count: 2; column-gap: 36px; }
+.np-cols2 .np-item { break-inside: avoid; }
 .np-hl { background: #fff200; }
 .np-fx { background: #00ff00; }
 
