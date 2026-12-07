@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { equipmentLabel, fmtDateTime } from "@/lib/plan-meta";
 import { downloadBlob } from "@/lib/plan-image";
 import { buildNoticeDocx } from "@/lib/notice-docx";
-import { KIND_LABEL, noticeFileName, thaiDate } from "@/lib/notice";
+import { KIND_LABEL, noticeFileName } from "@/lib/notice";
 import type { CustomNotice, LineData, Notice, NoticeKind, NoticeTemplate, Signer } from "@/lib/notice";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
@@ -97,7 +97,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
   const letters = notices.filter(n => n.kind === "line");
   const label = (n: Notice) => n.kind === "general"
     ? `ประกาศการไฟฟ้า (ทั่วไป) · ${(n.data as { periods: unknown[] }).periods.length} ช่วง`
-    : `หนังสือถึง ${(n.data as LineData).to} · ${thaiDate((n.data as LineData).date)}`;
+    : `หนังสือถึง ${(n.data as LineData).to}`;
 
   return (
     <section className={compact ? "notice-compact" : "outage-view"} aria-label="แผนดับไฟ">
