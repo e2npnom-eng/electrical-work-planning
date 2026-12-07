@@ -16,7 +16,7 @@ import { NoticeEditor } from "./NoticeEditor";
 import { NoticeTemplateManager } from "./NoticeTemplateManager";
 
 type Any = Notice | CustomNotice;
-type Open = { plan: WorkPlan; kind: NoticeKind; notice: Notice | null; seed?: LineData | null } | { plan: WorkPlan; tpl: NoticeTemplate; cnotice: CustomNotice | null };
+type Open = { plan: WorkPlan; kind: NoticeKind; notice: Notice | null; seed?: LineData | null; startIdx?: number; addNew?: boolean } | { plan: WorkPlan; tpl: NoticeTemplate; cnotice: CustomNotice | null };
 
 export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
   const supabase = useMemo(() => createClient(), []);
@@ -64,13 +64,16 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
       setOpen({ plan, kind: "general", notice: ex ?? null });
     } else if (t.key === "line") {
       const ls = notices.filter((n): n is Notice => n.plan_id === plan.id && n.kind === "line");
-      setOpen({ plan, kind: "line", notice: null, seed: ls[0] ? (ls[0].data as LineData) : null });
+      setOpen({ plan, kind: "line", notice: null, addNew: true });
     } else setOpen({ plan, tpl: t, cnotice: null });
   }
   function openNotice(n: Any) {
     const plan = planOf(n.plan_id); if (!plan) { setErr("ไม่พบแผนงานของประกาศนี้ในช่วงที่แสดง"); return; }
     if (n.kind === "custom") { const t = templates.find(x => x.id === n.template_id); if (t) setOpen({ plan, tpl: t, cnotice: n }); }
-    else setOpen({ plan, kind: n.kind, notice: n });
+    else {
+      const ls = notices.filter((x): x is Notice => x.plan_id === plan.id && x.kind === "line");
+      setOpen({ plan, kind: n.kind, notice: n, startIdx: Math.max(0, ls.findIndex(x => x.id === n.id)) });
+    }
   }
   async function word(n: Any) {
     setErr("");
@@ -152,6 +155,8 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
 
       {open && "kind" in open && (
         <NoticeEditor plan={open.plan} kind={open.kind} notice={open.notice} seed={open.seed} signers={signers} supabase={supabase} profileId={profile.id}
+          letters={open.kind === "line" ? notices.filter((n): n is Notice => n.plan_id === open.plan.id && n.kind === "line").map(n => ({ id: n.id, data: n.data as LineData })) : undefined}
+          startIdx={open.startIdx} addNew={open.addNew}
           onClose={() => setOpen(null)} onSignersChanged={() => void load()} onSaved={() => void load()} />
       )}
       {open && "tpl" in open && (
