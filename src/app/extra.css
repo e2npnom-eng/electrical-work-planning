@@ -1506,13 +1506,11 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .notice-compact { margin: 8px 0; }
 
 /* กระดาษ A4 (ตัวอย่างและพิมพ์) ระยะทุกจุดแปลงจากไฟล์ Word (1 twip = 1/15 px)
-   ฟอนต์ TH SarabunPSK ของ Word เล็กกว่า Sarabun ราว 0.68 เท่าที่ขนาดเดียวกัน จึงใช้ Sarabun ขนาด 14.5px (ตรงกับ PSK 16pt) */
-@font-face { font-family: "NoticeSarabun"; font-weight: 400; font-display: swap; src: url(/fonts/sarabun-thai-400-normal.woff2) format("woff2"); unicode-range: U+0E01-0E5B, U+200B-200D, U+25CC; }
-@font-face { font-family: "NoticeSarabun"; font-weight: 700; font-display: swap; src: url(/fonts/sarabun-thai-700-normal.woff2) format("woff2"); unicode-range: U+0E01-0E5B, U+200B-200D, U+25CC; }
-@font-face { font-family: "NoticeSarabun"; font-weight: 400; font-display: swap; src: url(/fonts/sarabun-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2013, U+2022; }
-@font-face { font-family: "NoticeSarabun"; font-weight: 700; font-display: swap; src: url(/fonts/sarabun-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2013, U+2022; }
+   ใช้ฟอนต์ TH SarabunPSK จริง (ฝังในเว็บ) ขนาดตรงกับ 16pt ของ Word */
+@font-face { font-family: "NoticeSarabun"; font-weight: 400; src: url(/fonts/th-sarabunpsk-400.woff) format("woff"); }
+@font-face { font-family: "NoticeSarabun"; font-weight: 700; src: url(/fonts/th-sarabunpsk-700.woff) format("woff"); }
 .notice-paper { position: relative; width: 794px; height: 1123px; overflow: hidden; box-sizing: border-box; background: #fff; color: #000;
-  font-family: "NoticeSarabun", "Noto Sans Thai", sans-serif; font-size: 14.5px; line-height: 24.8px;
+  font-family: "NoticeSarabun", "TH SarabunPSK", "TH Sarabun New", sans-serif; font-size: 14.5px; line-height: 24.8px;
   padding: 96px 96px 96px; box-shadow: 0 6px 22px rgba(30, 15, 70, .22); text-align: left; }
 .notice-paper.np-line { padding-right: 85px; }
 .notice-paper p { margin: 0; }
@@ -1536,6 +1534,7 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .np-tab { display: inline-block; width: 48px; }
 .np-foot { position: absolute; left: 96px; bottom: 33px; font-size: 7.3px; line-height: 9.6px; color: #000; }
 .np-hl { background: #fff200; }
+.np-fx { background: #00ff00; }
 
 .np-ws { white-space: pre-wrap; }
 .np-u { text-decoration: underline; }
@@ -1558,10 +1557,8 @@ details.fold[open] > summary { margin-bottom: 4px; }
 }
 
 /* แบบฟอร์มประกาศที่แอดมินอัปโหลด */
-@font-face { font-family: "TH SarabunPSK"; font-weight: 400; size-adjust: 68%; src: url(/fonts/sarabun-thai-400-normal.woff2) format("woff2"); unicode-range: U+0E01-0E5B, U+200B-200D, U+25CC; }
-@font-face { font-family: "TH SarabunPSK"; font-weight: 700; size-adjust: 68%; src: url(/fonts/sarabun-thai-700-normal.woff2) format("woff2"); unicode-range: U+0E01-0E5B, U+200B-200D, U+25CC; }
-@font-face { font-family: "TH SarabunPSK"; font-weight: 400; size-adjust: 68%; src: url(/fonts/sarabun-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2013, U+2022; }
-@font-face { font-family: "TH SarabunPSK"; font-weight: 700; size-adjust: 68%; src: url(/fonts/sarabun-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2013, U+2022; }
+@font-face { font-family: "TH SarabunPSK"; font-weight: 400; src: url(/fonts/th-sarabunpsk-400.woff) format("woff"); }
+@font-face { font-family: "TH SarabunPSK"; font-weight: 700; src: url(/fonts/th-sarabunpsk-700.woff) format("woff"); }
 .cn-preview { overflow: auto; max-height: 70vh; background: #ebe7f3; }
 .cn-preview .docx-wrapper { background: transparent !important; padding: 8px 0 !important; }
 .cn-preview .docx-wrapper > section.docx { box-shadow: 0 6px 22px rgba(30, 15, 70, .22); margin-bottom: 12px !important; }
