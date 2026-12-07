@@ -15,7 +15,7 @@ export type LineData = {
   affected: string; signer: SignerSnap; village?: string; tambon?: string; amphoe?: string;
 };
 export type Notice = {
-  id: string; plan_id: string; kind: NoticeKind; data: GeneralData | LineData; updated_at?: string;
+  id: string; plan_id: string | null; kind: NoticeKind; data: GeneralData | LineData; updated_at?: string;
 };
 
 export const KIND_LABEL: Record<NoticeKind, string> = {
@@ -99,7 +99,7 @@ export function noticeFileName(kind: NoticeKind, data: GeneralData | LineData, e
 
 /** ประกาศที่สร้างจากแบบฟอร์มที่แอดมินอัปโหลด (data.values = ค่าที่กรอก, data.signer = ผู้ลงนาม) */
 export type CustomNotice = {
-  id: string; plan_id: string; kind: "custom"; template_id: string; updated_at: string;
+  id: string; plan_id: string | null; kind: "custom"; template_id: string; updated_at: string;
   data: { values: Record<string, unknown>; signer: SignerSnap };
 };
 export type NoticeTemplate = { id: string; key: string | null; name: string; active: boolean; sort_order: number; has_file: boolean; settings: Record<string, unknown> };
