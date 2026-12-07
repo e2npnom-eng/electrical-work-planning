@@ -36,7 +36,7 @@ export function NoticePaper({ kind, data, hl }: Props) {
         <p className="np-c np-b np-0">{TXT.genTitle}</p>
         <p className="np-c np-b np-0">เรื่อง{sp(4)}{TXT.subject}</p>
         <p className="np-c np-b np-16">................................</p>
-        <p className="np-j np-ind np-8">{TXT.genIntroA}<Hl on={hl}>{d.work?.trim() || GEN_WORK}</Hl>{" "}<span className={hl ? "np-fx" : undefined}>{GEN_FIXED}</span>{" บริเวณ"}<Hl on={hl}>{d.area.trim() || "........"}</Hl>{TXT.genIntroB}</p>
+        <p className="np-j np-ind np-8">{TXT.genIntroA}<Hl on={hl}>{d.work?.replace(/\s*\n\s*/g, " ").trim() || GEN_WORK}</Hl>{" "}<span className={hl ? "np-fx" : undefined}>{GEN_FIXED}</span>{" บริเวณ"}<Hl on={hl}>{d.area.trim() || "........"}</Hl>{TXT.genIntroB}</p>
         {d.periods.map((p, i) => {
           const items = placeList(p.places);
           const list = items.length ? items : ["........"];

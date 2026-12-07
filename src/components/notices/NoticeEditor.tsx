@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { downloadBlob } from "@/lib/plan-image";
 import { buildNoticeDocx } from "@/lib/notice-docx";
 import {
-  KIND_LABEL, isTime, noticeFileName, splitLocal, todayIso
+  GEN_WORK, KIND_LABEL, isTime, noticeFileName, splitLocal, todayIso
 } from "@/lib/notice";
 import type { GeneralData, LineData, Notice, NoticeKind, Signer } from "@/lib/notice";
 import type { WorkPlan } from "@/types/plan";
@@ -31,7 +31,7 @@ function initialData(plan: WorkPlan, kind: NoticeKind, notice: Notice | null, se
   const sg0 = signers[0] ? { name: signers[0].name, position: signers[0].position } : { name: "", position: "" };
   if (kind === "general") {
     return {
-      area: o?.area ?? plan.location ?? "", announceDate: todayIso(), signer: sg0,
+      work: GEN_WORK, area: o?.area ?? plan.location ?? "", announceDate: todayIso(), signer: sg0,
       periods: [{ date: s.date, start: s.time, end: e.time, places: o?.area ? `ผู้ใช้ไฟ ${o.area}` : "" }]
     } satisfies GeneralData;
   }
@@ -186,6 +186,8 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
             {kind === "general" ? (
               <>
+                <div className="field"><label htmlFor="ne-work">รายละเอียดงาน (ย่อหน้าแรก ต่อจากชื่อหน่วยงาน)</label>
+                  <textarea id="ne-work" value={g.work ?? GEN_WORK} onChange={e => set<GeneralData>({ work: e.target.value })} /></div>
                 <div className="field"><label htmlFor="ne-area">บริเวณที่ปรับปรุง (ย่อหน้าแรก) *</label>
                   <input id="ne-area" value={g.area} onChange={e => set<GeneralData>({ area: e.target.value })} placeholder="เช่น บ้านท่าค้อ ตำบลท่าค้อ อำเภอเมืองนครพนม" /></div>
                 {g.periods.map((p, i) => (
