@@ -160,7 +160,7 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
                       ) : (
                         <>
                           {p ? <><b>{p.title}</b><br /><small className="muted">{p.outage?.area} · {fmtDate(p.outage!.outage_start)}</small></>
-                            : n.plan_id ? <span className="muted">แผนที่ไม่อยู่ในช่วงที่แสดง</span> : <span className="muted">ยังไม่ผูกแผนงาน</span>}
+                            : n.plan_id ? <span className="muted">แผนที่ไม่อยู่ในช่วงที่แสดง</span> : <span className="np-unlinked">ยังไม่ผูกแผนงาน</span>}
                           {" "}<button type="button" className="link-btn" onClick={() => setLinking({ id: n.id, plan: n.plan_id ?? "" })}>{n.plan_id ? "เปลี่ยนแผน" : "เลือกแผนงาน"}</button>
                         </>
                       )}
