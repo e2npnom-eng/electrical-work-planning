@@ -24,6 +24,8 @@ type Props = {
   onLocalLines?: (list: LineData[]) => void;
   /** ดูอย่างเดียว (ผู้ใช้ทั่วไป): แก้/บันทึก/เพิ่ม/ลบไม่ได้ แต่พลิกหน้า ดาวน์โหลด Word/PDF ได้ */
   readOnly?: boolean;
+  /** ซ่อนปุ่มดาวน์โหลด Word/PDF (ผู้ใช้ทั่วไปดูได้อย่างเดียว) */
+  noDownload?: boolean;
 };
 export type LinePage = { id?: string; data: LineData };
 
@@ -96,7 +98,7 @@ function TimeField({ id, value, onChange }: { id: string; value: string; onChang
     onChange={e => onChange(e.target.value.replace(/[^\d:.]/g, ""))} aria-invalid={bad} />;
 }
 
-export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, letters, startIdx, addNew, onLocalLines, readOnly }: Props) {
+export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, letters, startIdx, addNew, onLocalLines, readOnly, noDownload }: Props) {
   const [init] = useState(() => {
     if (kind !== "line") return null;
     const base: LinePage[] = letters ? letters.map(x => ({ id: x.id, data: clone(x.data) }))
@@ -324,7 +326,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
         <div className="ne-grid">
           <div className="ne-form">
-            <p className="ne-legend">{readOnly ? "ดูอย่างเดียว — ดาวน์โหลด Word/PDF ได้" : "ข้อความที่ไม่มีช่องให้กรอกล็อกตามแบบของ กฟภ."}</p>
+            <p className="ne-legend">{readOnly ? (noDownload ? "ดูอย่างเดียว" : "ดูอย่างเดียว — ดาวน์โหลด Word/PDF ได้") : "ข้อความที่ไม่มีช่องให้กรอกล็อกตามแบบของ กฟภ."}</p>
 
             <fieldset className="ne-fs" disabled={readOnly}>
             {kind === "general" ? (
@@ -386,8 +388,8 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
             {msg && <p className="ok-box ne-msg" role="status">{msg}</p>}
             <div className="chips ne-actions">
               {!readOnly && <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>}
-              <button className="btn secondary" disabled={busy} onClick={() => void word()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด Word (ฉบับนี้)" : "ดาวน์โหลด Word"}</button>
-              <button className="btn secondary" disabled={busy} onClick={() => void pdf()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด PDF (ทุกฉบับ)" : "ดาวน์โหลด PDF"}</button>
+              {!noDownload && <button className="btn secondary" disabled={busy} onClick={() => void word()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด Word (ฉบับนี้)" : "ดาวน์โหลด Word"}</button>}
+              {!noDownload && <button className="btn secondary" disabled={busy} onClick={() => void pdf()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด PDF (ทุกฉบับ)" : "ดาวน์โหลด PDF"}</button>}
               <button className="btn secondary" onClick={onClose}>ปิด</button>
             </div>
           </div>

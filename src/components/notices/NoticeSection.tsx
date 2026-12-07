@@ -17,6 +17,9 @@ import { fetchTemplateBytes, loadTemplates as fetchTemplates } from "@/lib/notic
 type Info = { notified: boolean; notified_at: string | null; notified_source: string | null };
 
 /** กล่อง "แผนดับไฟ" ในหน้ารายละเอียดแผน: ข้อมูลดับไฟ + (ผู้อนุมัติ) สร้างประกาศ/หนังสือ และติ๊ก "ทำประกาศดับไฟแล้ว" */
+/** รหัสบทบาทของผู้บริหารในตาราง employees.role */
+const EXEC_ROLES = ["executive"] as const;
+
 export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compact }: {
   plan: WorkPlan; profile: EmployeeProfile; supabase: SupabaseClient; onNotifiedChange: (v: boolean) => void;
   /** compact = ใช้ในฟอร์มแก้ไขแผน: ไม่แสดงรายละเอียดดับไฟซ้ำ */
@@ -24,6 +27,8 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
 }) {
   const o = plan.outage!;
   const isAdmin = profile.role === "admin";
+  /** ผู้ที่ดาวน์โหลด Word/PDF ได้นอกจากแอดมิน (ผู้บริหาร) — ผู้ใช้ทั่วไปดูได้อย่างเดียว */
+  const canDl = isAdmin || (EXEC_ROLES as readonly string[]).includes(profile.role);
   const [info, setInfo] = useState<Info>({ notified: Boolean(o.notified), notified_at: null, notified_source: null });
   const [all, setAll] = useState<(Notice | CustomNotice)[]>([]);
   const notices = all.filter((n): n is Notice => n.kind !== "custom");
@@ -117,7 +122,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
               <li key={n.id}><span>{label(n)}</span>
                 <span className="notice-btns">
                   <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n, startIdx: Math.max(0, letters.findIndex(x => x.id === n.id)) })}>ดู</button>
-                  <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>
+                  {canDl && <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>}
                 </span></li>
             ))}
           </ul>
@@ -175,7 +180,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
           supabase={supabase} profileId={profile.id}
           onClose={() => setEditor(null)} onSignersChanged={() => void loadSigners()}
           onSaved={() => void loadNotices()}
-          readOnly={!isAdmin}
+          readOnly={!isAdmin} noDownload={!canDl}
           letters={editor.kind === "line" ? letters.map(n => ({ id: n.id, data: n.data as LineData })) : undefined}
           startIdx={editor.startIdx} addNew={editor.addNew} />
       )}
