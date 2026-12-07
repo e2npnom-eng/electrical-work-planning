@@ -7,7 +7,7 @@ export type SignerSnap = { name: string; position: string };
 export type Signer = SignerSnap & { id: string; sort_order: number };
 
 /** ประกาศการไฟฟ้า (ทั่วไป) */
-export type GeneralPeriod = { date: string; start: string; end: string; places: string };
+export type GeneralPeriod = { date: string; start: string; end: string; places: string; /** จำนวนคอลัมน์ของรายการบริเวณที่ดับไฟ (ค่าเริ่มต้น 1) */ cols?: 1 | 2 };
 export type GeneralData = { work?: string; area: string; village?: string; tambon?: string; amphoe?: string; announceDate: string; signer: SignerSnap; periods: GeneralPeriod[] };
 /** หนังสือแจ้งหน่วยงาน (เฉพาะไลน์) */
 export type LineData = {

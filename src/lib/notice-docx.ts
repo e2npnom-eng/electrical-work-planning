@@ -43,13 +43,24 @@ const para = (p: string, runs: string) => `<w:p>${pPr(p)}${runs}</w:p>`;
 function generalXml(tpl: Tpl, d: GeneralData): string {
   const P = tpl.ps;
   const rI = rPr(P[6]), rD = rPr(P[7]), rL = rPr(P[10]), rA = rPr(P[21]), rN = rPr(P[25]), rS = rPr(P[26]);
+  let anyTwo = false;
   const out: string[] = [P[0], P[1], P[2], P[3], P[4], P[5]];
+  // ส่วน (section) ต่อเนื่อง สำหรับรายการ 2 คอลัมน์: คัดลอกคุณสมบัติหน้ากระดาษจาก sectPr ท้ายเอกสาร
+  const fin = (tpl.tail.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/) || [""])[0];
+  const sect = (cols: 1 | 2) => fin
+    .replace(/<w:sectPr[^>]*>/, "<w:sectPr>").replace(/<w:type [^>]*\/>/, "")
+    .replace("<w:pgSz", '<w:type w:val="continuous"/><w:pgSz')
+    .replace(/<w:cols[^>]*\/>/, cols === 2 ? '<w:cols w:num="2" w:space="720"/>' : '<w:cols w:space="720"/>');
+  const withSect = (p: string, cols: 1 | 2) => p.replace("</w:pPr>", sect(cols) + "</w:pPr>");
   out.push(para(P[6], txt(rI, "   " + TXT.genIntro(one(d.area), one(d.work ?? "")))));
   for (const p of d.periods) {
     out.push(para(P[7], txt(rD, `${thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา ${thaiRange(p.start, p.end)}  `)));
-    out.push(P[13]); // หัวข้อ "บริเวณที่ดับไฟ…" (มีระยะห่างหลัง 12pt ตามต้นฉบับ)
     const items = placeList(p.places); if (!items.length) items.push("........");
-    for (const it of items) out.push(para(P[10], txt(rL, it)));
+    const two = p.cols === 2 && items.length > 1 && !!fin;
+    // หัวข้อ "บริเวณที่ดับไฟ…" (มีระยะห่างหลัง 12pt ตามต้นฉบับ) — ถ้า 2 คอลัมน์ ปิดส่วนก่อนหน้าที่ย่อหน้านี้
+    out.push(two ? withSect(P[13], 1) : P[13]);
+    items.forEach((it, i) => { const pp = para(P[10], txt(rL, it)); out.push(two && i === items.length - 1 ? withSect(pp, 2) : pp); });
+    if (two) anyTwo = true;
     out.push(P[17]);
   }
   out.push(P[18], P[19], P[20]);
@@ -57,7 +68,9 @@ function generalXml(tpl: Tpl, d: GeneralData): string {
   out.push(P[22], P[23], P[24]);
   out.push(para(P[25], txt(rN, signerLines(d.signer).name)));
   out.push(para(P[26], signerLines(d.signer).position.map((x, i, a) => (i ? br(rS) : "") + txt(rS, i < a.length - 1 ? x + " " : x)).join("")));
-  return tpl.head + out.join("") + tpl.tail;
+  // ส่วนสุดท้ายต้องต่อเนื่อง ไม่ขึ้นหน้าใหม่
+  const tail = anyTwo ? tpl.tail.replace(/<w:type [^>]*\/>/, "").replace("<w:pgSz", '<w:type w:val="continuous"/><w:pgSz') : tpl.tail;
+  return tpl.head + out.join("") + tail;
 }
 
 function lineXml(tpl: Tpl, d: LineData): string {
