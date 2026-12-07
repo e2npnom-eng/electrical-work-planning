@@ -91,6 +91,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   const [tpls, setTpls] = useState<NoticeTemplate[]>([]);
   const [pendingCustom, setPendingCustom] = useState<{ templateId: string; values: Row; signer: { name: string; position: string } }[]>([]);
   const [customEd, setCustomEd] = useState<{ tpl: NoticeTemplate; idx: number } | null>(null);
+  const [edKey, setEdKey] = useState(0);
   const [noticeEd, setNoticeEd] = useState<{ kind: NoticeKind; idx: number } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -546,11 +547,12 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
               onClose={() => setCustomEd(null)} onSaved={() => undefined} />
           )}
           {noticeEd && (
-            <NoticeEditor plan={noticeStub()} kind={noticeEd.kind} notice={null} signers={signers} supabase={supabase} profileId={profile.id} local
+            <NoticeEditor key={edKey} plan={noticeStub()} kind={noticeEd.kind} notice={null} signers={signers} supabase={supabase} profileId={profile.id} local
               initial={noticeEd.idx >= 0 ? pending[noticeEd.idx].data : null}
               seed={noticeEd.kind === "line" ? ((pending.find(n => n.kind === "line")?.data as LineData | undefined) ?? null) : null}
               onLocal={(kind, data) => setPending(list => noticeEd.idx >= 0 ? list.map((n, i) => (i === noticeEd.idx ? { kind, data } : n)) : [...list, { kind, data }])}
-              onClose={() => setNoticeEd(null)} onSaved={() => undefined} onSignersChanged={() => void loadSigners()} />
+              onClose={() => setNoticeEd(null)} onSaved={() => undefined} onSignersChanged={() => void loadSigners()}
+              onAddAnother={() => { setEdKey(k => k + 1); setNoticeEd({ kind: "line", idx: -1 }); }} />
           )}
 
           {cur === "approved" && !isAdmin && (
