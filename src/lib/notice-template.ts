@@ -270,6 +270,8 @@ const newPara = (src: string, text = "") => {
 };
 const markerPara = (t: string) => `<w:p><w:r><w:t xml:space="preserve">${enc(t)}</w:t></w:r></w:p>`;
 
+/** แทนที่ข้อความทั้งย่อหน้า (คงรูปแบบย่อหน้า/ตัวอักษรเดิม) — ใช้กับย่อหน้าที่ยังไม่มีข้อความ */
+export const setParaText = (items: string[], item: number, text: string): string[] => items.map((x, i) => (i === item ? newPara(x, text) : x));
 export const insertParaAfter = (items: string[], item: number): string[] => [...items.slice(0, item + 1), newPara(items[item]), ...items.slice(item + 1)];
 export const duplicatePara = (items: string[], item: number): string[] => [...items.slice(0, item + 1), items[item], ...items.slice(item + 1)];
 export const deleteItem = (items: string[], item: number): string[] => items.filter((_, i) => i !== item);
