@@ -8,7 +8,7 @@ export type Signer = SignerSnap & { id: string; sort_order: number };
 
 /** ประกาศการไฟฟ้า (ทั่วไป) */
 export type GeneralPeriod = { date: string; start: string; end: string; places: string };
-export type GeneralData = { work?: string; area: string; announceDate: string; signer: SignerSnap; periods: GeneralPeriod[] };
+export type GeneralData = { work?: string; area: string; village?: string; tambon?: string; amphoe?: string; announceDate: string; signer: SignerSnap; periods: GeneralPeriod[] };
 /** หนังสือแจ้งหน่วยงาน (เฉพาะไลน์) */
 export type LineData = {
   letterDate: string; to: string; desc: string; date: string; start: string; end: string;
@@ -100,3 +100,13 @@ export type CustomNotice = {
   data: { values: Record<string, unknown>; signer: SignerSnap };
 };
 export type NoticeTemplate = { id: string; key: string | null; name: string; active: boolean; sort_order: number; has_file: boolean; settings: Record<string, unknown> };
+
+/** ตำบล/อำเภอเริ่มต้น (ใช้เมื่อยังไม่มีตาราง notice_places) — เก็บเฉพาะชื่อ ไม่มีคำว่า ตำบล/อำเภอ นำหน้า */
+export const DEFAULT_TAMBON = ["กุรุคุ", "ขามเฒ่า", "คำเตย", "ดงขวาง", "ท่าค้อ", "นาทราย", "นาราชควาย", "ในเมือง", "บ้านกลาง", "บ้านผึ้ง", "โพธิ์ตาก", "วังตามัว", "หนองญาติ", "หนองแสง", "อาจสามารถ", "เวินพระบาท", "รามราช"];
+export const DEFAULT_AMPHOE = ["เมืองนครพนม", "ท่าอุเทน"];
+/** ตัดคำนำหน้า ต./ตำบล/อ./อำเภอ ที่แอดมินอาจพิมพ์มา */
+export const cleanPlaceName = (kind: "tambon" | "amphoe", s: string) =>
+  s.trim().replace(kind === "tambon" ? /^(ตำบล|ต\.)\s*/ : /^(อำเภอ|อ\.)\s*/, "").trim();
+/** ประกอบ "บริเวณ…" ย่อหน้าแรก: บ้านท่าค้อ ตำบลท่าค้อ อำเภอเมืองนครพนม */
+export const composeArea = (village: string, tambon?: string, amphoe?: string) =>
+  [village.trim(), tambon ? `ตำบล${tambon}` : "", amphoe ? `อำเภอ${amphoe}` : ""].filter(Boolean).join(" ");
