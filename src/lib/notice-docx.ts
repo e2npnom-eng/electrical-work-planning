@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { TXT, placeList, signerLines, thaiDate, thaiDateFull, thaiTime } from "./notice";
+import { TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange } from "./notice";
 import type { GeneralData, LineData, NoticeKind } from "./notice";
 
 /**
@@ -46,14 +46,14 @@ function generalXml(tpl: Tpl, d: GeneralData): string {
   const out: string[] = [P[0], P[1], P[2], P[3], P[4], P[5]];
   out.push(para(P[6], txt(rI, "   " + TXT.genIntro(one(d.area), one(d.work ?? "")))));
   for (const p of d.periods) {
-    out.push(para(P[7], txt(rD, `${thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา ${thaiTime(p.start)} – ${thaiTime(p.end)} น.  `)));
+    out.push(para(P[7], txt(rD, `${thaiDateFull(p.date)} ช่วงที่ดับไฟเวลา ${thaiRange(p.start, p.end)}  `)));
     out.push(P[13]); // หัวข้อ "บริเวณที่ดับไฟ…" (มีระยะห่างหลัง 12pt ตามต้นฉบับ)
     const items = placeList(p.places); if (!items.length) items.push("........");
     for (const it of items) out.push(para(P[10], txt(rL, it)));
     out.push(P[17]);
   }
   out.push(P[18], P[19], P[20]);
-  out.push(para(P[21], tab(rA) + tab(rA) + txt(rA, "ประกาศ ณ วันที่  " + thaiDate(d.announceDate))));
+  out.push(para(P[21], tab(rA) + tab(rA) + txt(rA, "ประกาศ ณ วันที่  " + thaiDateBE(d.announceDate))));
   out.push(P[22], P[23], P[24]);
   out.push(para(P[25], txt(rN, signerLines(d.signer).name)));
   out.push(para(P[26], signerLines(d.signer).position.map((x, i, a) => (i ? br(rS) : "") + txt(rS, i < a.length - 1 ? x + " " : x)).join("")));
@@ -72,7 +72,7 @@ function lineXml(tpl: Tpl, d: LineData): string {
   out.push(para(P[13],
     tab(n) +
     txt(n, TXT.letterLead + "จะทำการ" + one(d.desc)) +
-    txt(b, ` ใน${thaiDateFull(d.date)}${" ".repeat(12)}ตั้งแต่เวลา ${thaiTime(d.start)} – ${thaiTime(d.end)} น.`) +
+    txt(b, ` ใน${thaiDateFull(d.date)}${" ".repeat(12)}ตั้งแต่เวลา ${thaiRange(d.start, d.end)}`) +
     txt(n, " ซึ่งจะมีผลกระทบต่อ ") +
     txt(b, "ผู้ใช้ไฟฟ้าในพื้นที่ " + one(d.affected))));
   for (let i = 14; i <= 21; i++) out.push(P[i]);
