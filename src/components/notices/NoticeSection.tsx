@@ -31,6 +31,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
   const [templates, setTemplates] = useState<NoticeTemplate[]>([]);
   const [custom, setCustom] = useState<{ template: NoticeTemplate; notice: CustomNotice | null } | null>(null);
   const [signers, setSigners] = useState<Signer[]>([]);
+  const [edKey, setEdKey] = useState(0);
   const [editor, setEditor] = useState<{ kind: NoticeKind; notice: Notice | null; seed?: LineData | null } | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -155,10 +156,11 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
           supabase={supabase} profileId={profile.id} onClose={() => setCustom(null)} onSaved={() => void loadNotices()} />
       )}
       {editor && (
-        <NoticeEditor plan={plan} kind={editor.kind} notice={editor.notice} seed={editor.seed} signers={signers}
+        <NoticeEditor key={edKey} plan={plan} kind={editor.kind} notice={editor.notice} seed={editor.seed} signers={signers}
           supabase={supabase} profileId={profile.id}
           onClose={() => setEditor(null)} onSignersChanged={() => void loadSigners()}
-          onSaved={() => void loadNotices()} />
+          onSaved={() => void loadNotices()}
+          onAddAnother={d => { setEdKey(k => k + 1); setEditor({ kind: "line", notice: null, seed: d }); }} />
       )}
     </section>
   );

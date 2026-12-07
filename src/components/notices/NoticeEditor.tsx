@@ -18,6 +18,8 @@ type Props = {
   /** แผนยังไม่ถูกบันทึก (ฟอร์มสร้างแผนใหม่): ไม่บันทึกลงฐานข้อมูล แต่ส่งข้อมูลกลับไปให้ฟอร์มเก็บไว้ บันทึกพร้อมแผน */
   initial?: GeneralData | LineData | null; local?: boolean; onLocal?: (kind: NoticeKind, data: GeneralData | LineData) => void;
   onClose: () => void; onSaved: (n: Notice) => void; onSignersChanged: () => void;
+  /** หนังสือเฉพาะไลน์: บันทึกฉบับนี้แล้วเปิดฉบับใหม่ต่อทันที (1 งานส่งหลายหน่วยงาน) */
+  onAddAnother?: (data: LineData) => void;
 };
 
 const PAPER_W = 794; // 210mm ที่ 96dpi
@@ -87,7 +89,7 @@ function TimeField({ id, value, onChange }: { id: string; value: string; onChang
     onChange={e => onChange(e.target.value.replace(/[^\d:.]/g, ""))} aria-invalid={bad} />;
 }
 
-export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged }: Props) {
+export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, onAddAnother }: Props) {
   const [data, setData] = useState<GeneralData | LineData>(() => initialData(plan, kind, notice, seed, signers, initial));
   const [hl, setHl] = useState(false);
   const [saved, setSaved] = useState<Notice | null>(notice);
@@ -162,6 +164,14 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
     const n = res.data as unknown as Notice;
     setSaved(n); onSaved(n); setMsg("บันทึกแล้ว");
     return n;
+  }
+
+  async function addAnother() {
+    setErr(""); setMsg("");
+    const p = problems(kind, data); if (p) { setErr(p); return; }
+    if (local) { onLocal?.(kind, data); onAddAnother?.(data as LineData); return; }
+    const n = await save();
+    if (n) onAddAnother?.(n.data as LineData);
   }
 
   async function word() {
@@ -321,6 +331,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
             {msg && <p className="ok-box ne-msg" role="status">{msg}</p>}
             <div className="chips ne-actions">
               <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>
+              {kind === "line" && onAddAnother && <button className="btn secondary" disabled={busy} onClick={() => void addAnother()}>บันทึก + เพิ่มหนังสืออีกหน่วยงาน</button>}
               <button className="btn secondary" disabled={busy} onClick={() => void word()}>ดาวน์โหลด Word</button>
               <button className="btn secondary" disabled={busy} onClick={() => void pdf()}>ดาวน์โหลด PDF</button>
               <button className="btn secondary" onClick={onClose}>ปิด</button>
