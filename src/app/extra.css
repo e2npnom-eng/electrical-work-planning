@@ -1480,6 +1480,9 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .notice-list li { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 8px 10px; border: 1px solid #dcd5ea; border-radius: 10px; background: #fff; font-size: 13.5px; }
 .notice-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .notice-btns .btn { padding: 6px 10px; font-size: 12.5px; }
+.notice-box .notice-list .notice-btns .btn, .notice-box .chips .btn { min-height: 0; padding: 3px 10px; font-size: 12px; line-height: 1.5; border-radius: 8px; width: auto; flex: 0 0 auto; }
+.notice-box .chips { gap: 6px; }
+.ne-fs { border: 0; margin: 0; padding: 0; min-width: 0; }
 .notice-tick { margin-top: 12px; padding-top: 10px; border-top: 1px solid #dcd5ea; }
 .notice-tick small { display: block; }
 .notice-overlay { z-index: 1200; }
