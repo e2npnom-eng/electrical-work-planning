@@ -12,7 +12,7 @@ export type GeneralData = { work?: string; area: string; village?: string; tambo
 /** หนังสือแจ้งหน่วยงาน (เฉพาะไลน์) */
 export type LineData = {
   letterDate: string; to: string; desc: string; date: string; start: string; end: string;
-  affected: string; signer: SignerSnap;
+  affected: string; signer: SignerSnap; village?: string; tambon?: string; amphoe?: string;
 };
 export type Notice = {
   id: string; plan_id: string; kind: NoticeKind; data: GeneralData | LineData; updated_at?: string;
@@ -37,14 +37,17 @@ export function thaiDate(iso: string): string { const p = parts(iso); return p ?
 /** 15 ตุลาคม พ.ศ. 2569 (ใช้กับ "ประกาศ ณ วันที่") */
 export function thaiDateBE(iso: string): string { const p = parts(iso); return p ? `${p.d}\u00a0${p.m}\u00a0พ.ศ.\u00a0${p.y}` : "........"; }
 /** วันพฤหัสบดี ที่ 20 สิงหาคม 2569 */
-export function thaiDateFull(iso: string): string { const p = parts(iso); return p ? `วัน${p.wd}\u00a0ที่\u00a0${p.d}\u00a0${p.m}\u00a0${p.y}` : "วัน........"; }
+export function thaiDateFull(iso: string, bind = true): string {
+  const p = parts(iso); const s = bind ? "\u00a0" : " ";
+  return p ? `วัน${p.wd}${s}ที่${s}${p.d}${s}${p.m}${s}${p.y}` : "วัน........";
+}
 /** "9:5" หรือ "09:05" -> "09.05" (แบบที่ใช้ในประกาศ) */
 export function thaiTime(t: string): string {
   const m = /^(\d{1,2})[:.](\d{2})$/.exec((t || "").trim());
   return m ? `${m[1].padStart(2, "0")}.${m[2]}` : "..";
 }
 /** 09.00 – 16.00 น. (ไม่ตัดบรรทัดกลางช่วงเวลา) */
-export const thaiRange = (a: string, b: string) => `${thaiTime(a)}\u00a0–\u00a0${thaiTime(b)}\u00a0น.`;
+export const thaiRange = (a: string, b: string, bind = true) => { const s = bind ? "\u00a0" : " "; return `${thaiTime(a)}${s}–${s}${thaiTime(b)}${s}น.`; };
 export const isTime = (t: string) => /^([01]?\d|2[0-3])[:.][0-5]\d$/.test((t || "").trim());
 export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 /** timestamptz -> "YYYY-MM-DD" และ "HH:mm" (เวลาในเครื่องผู้ใช้) */
@@ -80,7 +83,7 @@ export const TXT = {
   letterSubject: "แจ้งการงดจ่ายกระแสไฟฟ้าเพื่อปฏิบัติงานในระบบจำหน่าย",
   letterLead: `ด้วย ${ORG} `,
   letterVar: (d: LineData) =>
-    `จะทำการ${d.desc.trim()} ใน${thaiDateFull(d.date)} ตั้งแต่เวลา ${thaiRange(d.start, d.end)} ซึ่งจะมีผลกระทบต่อ ผู้ใช้ไฟฟ้าในพื้นที่ ${d.affected.trim()}`,
+    `จะทำการ${lineWork(d)} ใน${thaiDateFull(d.date, false)} ตั้งแต่เวลา ${thaiRange(d.start, d.end, false)} ซึ่งจะมีผลกระทบต่อ ผู้ใช้ไฟฟ้าในพื้นที่ ${d.affected.trim()}`,
   letterBody: "ดังนั้น การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม จึงขออภัยในความไม่สะดวกในการดับกระแสไฟฟ้า   ตามวันเวลาดังกล่าว หาก การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม ปฏิบัติงานแล้วเสร็จก่อนกำหนดไว้               จะดำเนินการเร่งจ่ายกระแสไฟฟ้าให้ทันที หากมีผู้ป่วยในความดูแลที่มีความจำเป็นต้องใช้เครื่องมือหรืออุปกรณ์ที่ต้องใช้ไฟฟ้าตลอดเวลา โปรดแจ้งสถานที่กับ การไฟฟ้าส่วนภูมิภาคจังหวัดนครพนม ทราบก่อนถึงกำหนดการดับไฟ แต่ถ้าหากดำเนินการล่าช้ากว่ากำหนดต้องขออภัยมา ณ โอกาสนี้ด้วย เพื่อความปลอดภัยแก่ผู้ปฏิบัติงานในระบบจำหน่ายของ การไฟฟ้าส่วนภูมิภาค และหากจำเป็นต้องเดินเครื่องกำเนิดไฟฟ้าสำรองภายในของท่าน   ต้องมีอุปกรณ์ป้องกันมิให้กระแสไฟฟ้าย้อนกลับเข้าระบบจำหน่ายของ การไฟฟ้าส่วนภูมิภาค ซึ่งถ้าหากเกิดอันตรายจากสาเหตุดังกล่าวท่านต้องรับผิดชอบตามแต่กรณี",
   letterEnd: "จึงเรียนมาเพื่อโปรดทราบ และพิจารณาประชาสัมพันธ์ส่วนที่เกี่ยวข้องต่อไป",
   letterRegards: "ขอแสดงความนับถือ",
@@ -110,3 +113,9 @@ export const cleanPlaceName = (kind: "tambon" | "amphoe", s: string) =>
 /** ประกอบ "บริเวณ…" ย่อหน้าแรก: บ้านท่าค้อ ตำบลท่าค้อ อำเภอเมืองนครพนม */
 export const composeArea = (village: string, tambon?: string, amphoe?: string) =>
   [village.trim(), tambon ? `ตำบล${tambon}` : "", amphoe ? `อำเภอ${amphoe}` : ""].filter(Boolean).join(" ");
+
+/** รายละเอียดงานในหนังสือเฉพาะไลน์ + สถานที่ (ชื่อบ้าน ตำบล อำเภอ) ถ้ามี */
+export const lineWork = (d: { desc: string; village?: string; tambon?: string; amphoe?: string }) => {
+  const area = composeArea(d.village ?? "", d.tambon, d.amphoe);
+  return d.desc.replace(/\s*\n\s*/g, " ").trim() + (area ? " " + area : "");
+};
