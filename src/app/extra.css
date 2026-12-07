@@ -1476,7 +1476,8 @@ details.fold[open] > summary { margin-bottom: 4px; }
 /* ===== ประกาศดับไฟ (กล่องในหน้ารายละเอียดแผน + หน้าต่างแก้ประกาศ + พิมพ์/PDF) ===== */
 .notice-box { margin-top: 12px; padding: 12px; border: 1px solid #dcd5ea; border-radius: 12px; background: #fbf9ff; }
 .notice-box .ne-hint { margin: 2px 0 8px; font-size: 12.5px; }
-.notice-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.notice-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.notice-list li { min-width: 0; box-sizing: border-box; }
 .notice-list li { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: nowrap; padding: 8px 10px; border: 1px solid #dcd5ea; border-radius: 10px; background: #fff; font-size: 13.5px; }
 .notice-btns { display: flex; gap: 6px; flex-wrap: nowrap; flex: 0 0 auto; }
 .notice-list li > span:first-child { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
