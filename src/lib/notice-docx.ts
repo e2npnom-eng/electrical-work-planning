@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork } from "./notice";
+import { TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork, LETTER_GAP } from "./notice";
 import type { GeneralData, LineData, NoticeKind } from "./notice";
 
 /**
@@ -87,7 +87,7 @@ function lineXml(tpl: Tpl, d: LineData): string {
   out.push(para(P[13],
     tab(n) +
     txt(n, TXT.letterLead + "จะทำการ" + one(lineWork(d))) +
-    txt(b, ` ใน${thaiDateFull(d.date, false)}${" ".repeat(12)}ตั้งแต่เวลา ${thaiRange(d.start, d.end, false)}`) +
+    txt(b, ` ใน${thaiDateFull(d.date, false)}${" ".repeat(LETTER_GAP)}ตั้งแต่เวลา ${thaiRange(d.start, d.end, false)}`) +
     txt(n, " ซึ่งจะมีผลกระทบต่อ ") +
     txt(b, "ผู้ใช้ไฟฟ้าในพื้นที่ " + one(d.affected))));
   for (let i = 14; i <= 21; i++) out.push(P[i]);

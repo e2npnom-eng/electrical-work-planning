@@ -62,6 +62,8 @@ export const placeList = (text: string) => text.split("\n").map(s => s.trim()).f
 export const signerLines = (s: SignerSnap, spaced = true) => ({ name: spaced ? `( ${s.name.trim()} )` : `(${s.name.trim()})`, position: s.position.split("\n").map(x => x.trim()).filter(Boolean) });
 
 // ---------- ข้อความตายตัว ----------
+/** จำนวนช่องว่างระหว่างวันที่กับ "ตั้งแต่เวลา" ในหนังสือเฉพาะไลน์ (ต้นฉบับตัวอย่างใช้ 12) */
+export const LETTER_GAP = 3;
 export const GEN_WORK = "จะดำเนินการปรับปรุงระบบจำหน่ายไฟฟ้าแรงสูง";
 const TXT_GEN_A = `${ORG} `;
 /** ข้อความคงที่ (มาร์คเขียว) ต่อท้ายงานที่จะดำเนินการ — แก้ไม่ได้ */
