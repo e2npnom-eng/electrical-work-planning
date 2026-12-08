@@ -230,6 +230,18 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
   async function word() {
     setErr(""); setMsg("");
+    if (kind === "line" && pages.length > 1) { // หลายฉบับ: ดาวน์โหลดทุกฉบับเป็นไฟล์ zip เดียว
+      const list = commit(); const bad = firstProblem(list); if (bad) { goto(bad.i); setErr(bad.msg); return; }
+      setBusy(true);
+      try {
+        const { default: JSZip } = await import("jszip");
+        const zip = new JSZip();
+        for (const [i, pg] of list.entries()) zip.file(`${i + 1}_${noticeFileName("line", pg.data, "docx")}`, await (await buildNoticeDocx("line", pg.data)).arrayBuffer());
+        downloadBlob(await zip.generateAsync({ type: "blob", compression: "DEFLATE" }), `หนังสือแจ้งหน่วยงาน_${list.length}ฉบับ.zip`);
+        setMsg(`สร้างไฟล์ Word ${list.length} ฉบับ (ไฟล์ zip) แล้ว`);
+      } catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
+      setBusy(false); return;
+    }
     const p = problems(kind, data); if (p) { setErr(p); return; }
     setBusy(true);
     try { downloadBlob(await buildNoticeDocx(kind, data), noticeFileName(kind, data, "docx")); setMsg("สร้างไฟล์ Word แล้ว"); }
@@ -388,8 +400,31 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
             {msg && <p className="ok-box ne-msg" role="status">{msg}</p>}
             <div className="chips ne-actions">
               {!readOnly && <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>}
-              {!noDownload && <button className="btn secondary" disabled={busy} onClick={() => void word()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด Word (ฉบับนี้)" : "ดาวน์โหลด Word"}</button>}
-              {!noDownload && <button className="btn secondary" disabled={busy} onClick={() => void pdf()}>{kind === "line" && pages.length > 1 ? "ดาวน์โหลด PDF (ทุกฉบับ)" : "ดาวน์โหลด PDF"}</button>}
+              {!noDownload && (
+                <button className="btn secondary ne-ico" disabled={busy} onClick={() => void word()}
+                  title={kind === "line" && pages.length > 1 ? `ดาวน์โหลด Word ทุกฉบับ (${pages.length} ฉบับ เป็นไฟล์ zip)` : "ดาวน์โหลด Word"}
+                  aria-label={kind === "line" && pages.length > 1 ? `ดาวน์โหลด Word ทุกฉบับ ${pages.length} ฉบับ` : "ดาวน์โหลด Word"}>
+                  <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
+                    <rect x="2" y="3" width="17" height="22" rx="2.5" fill="#2b579a" />
+                    <text x="10.5" y="19" textAnchor="middle" fontSize="13" fontWeight="700" fontFamily="Arial, sans-serif" fill="#fff">W</text>
+                    <circle cx="21" cy="20" r="6" fill="#fff" stroke="#2b579a" strokeWidth="1.6" />
+                    <path d="M21 16.8v6M18.6 21l2.4 2.4 2.4-2.4" fill="none" stroke="#2b579a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  {kind === "line" && pages.length > 1 && <span className="ne-ico-n">{pages.length}</span>}
+                </button>
+              )}
+              {!noDownload && (
+                <button className="btn secondary ne-ico" disabled={busy} onClick={() => void pdf()}
+                  title={kind === "line" && pages.length > 1 ? "PDF / พิมพ์ ทุกฉบับ" : "PDF / พิมพ์"} aria-label="PDF หรือพิมพ์">
+                  <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
+                    <path d="M8 10V4h12v6" fill="#fff" stroke="#c0392b" strokeWidth="1.8" strokeLinejoin="round" />
+                    <rect x="3" y="10" width="22" height="10" rx="2.5" fill="#c0392b" />
+                    <rect x="8" y="16" width="12" height="9" rx="1" fill="#fff" stroke="#c0392b" strokeWidth="1.8" />
+                    <text x="14" y="18.6" textAnchor="middle" fontSize="6" fontWeight="700" fontFamily="Arial, sans-serif" fill="#fff">PDF</text>
+                    <circle cx="22" cy="13.2" r="1" fill="#fff" />
+                  </svg>
+                </button>
+              )}
               <button className="btn secondary" onClick={onClose}>ปิด</button>
             </div>
           </div>
