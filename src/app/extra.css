@@ -1531,6 +1531,7 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .np-c { text-align: center; }
 .np-j { text-align: justify; text-justify: inter-character; } /* เหมือน thaiDistribute ของ Word: กระจายระหว่างตัวอักษร ไม่ใช่เฉพาะที่ช่องว่าง */
 .np-b { font-weight: 700; }
+.np-w { white-space: nowrap; }
 .np-ind { text-indent: 48px; }
 .np-0 { margin-bottom: 0 !important; }
 .np-0b { margin-bottom: 8px !important; }
