@@ -40,8 +40,17 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
       loadTemplates(supabase)
     ]);
     if (p.error) setErr(p.error.message);
-    setPlans(((p.data ?? []) as unknown as WorkPlan[]).filter(x => x.outage));
-    setNotices((n.data ?? []) as unknown as Any[]);
+    if (n.error) setErr(n.error.message);
+    const base = ((p.data ?? []) as unknown as WorkPlan[]).filter(x => x.outage);
+    const nl = (n.data ?? []) as unknown as Any[];
+    // แผนที่ประกาศผูกไว้แต่อยู่นอกช่วงที่โหลด: ดึงมาเพิ่มให้ชื่อแผนขึ้น
+    const miss = Array.from(new Set(nl.map(x => x.plan_id as string | null).filter((id): id is string => !!id && !base.some(b => b.id === id))));
+    if (miss.length) {
+      const m = await supabase.from("work_plans").select(PLAN_SELECT).in("id", miss);
+      base.push(...((m.data ?? []) as unknown as WorkPlan[]));
+    }
+    setPlans(base);
+    setNotices(nl);
     setSigners((s.data ?? []) as Signer[]);
     setTemplates(t);
     setLoading(false);
