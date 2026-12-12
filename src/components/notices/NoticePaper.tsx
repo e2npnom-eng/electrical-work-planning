@@ -1,3 +1,4 @@
+import { Fragment, cloneElement, isValidElement } from "react";
 import { GEN_FIXED, GEN_WORK, LETTER_NO, TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork, LETTER_GAP } from "@/lib/notice";
 import type { GeneralData, LineData, NoticeKind } from "@/lib/notice";
 
@@ -8,6 +9,27 @@ import type { GeneralData, LineData, NoticeKind } from "@/lib/notice";
 type Props = { kind: NoticeKind; data: GeneralData | LineData; hl?: boolean };
 
 const sp = (n: number) => " ".repeat(n);
+
+/** ตัดบรรทัดไทยตามขอบเขตคำ (กันเบราว์เซอร์ตัดกลางคำ เช่น "ผลก|ระทบ") */
+const SEG = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("th", { granularity: "word" }) : null;
+function words(s: string): React.ReactNode {
+  if (!SEG || !/[\u0E00-\u0E7F]/.test(s)) return s;
+  const out: React.ReactNode[] = []; let prev = false; let k = 0;
+  for (const seg of SEG.segment(s)) {
+    if (seg.isWordLike) { if (prev) out.push(<wbr key={`b${k++}`} />); out.push(<span key={`w${k++}`} className="np-w">{seg.segment}</span>); prev = true; }
+    else { out.push(seg.segment); prev = false; }
+  }
+  return out;
+}
+function deep(n: React.ReactNode): React.ReactNode {
+  if (typeof n === "string") return words(n);
+  if (Array.isArray(n)) return n.map((c, i) => <Fragment key={i}>{deep(c)}</Fragment>);
+  if (isValidElement(n)) {
+    const ch = (n.props as { children?: React.ReactNode }).children;
+    return ch === undefined || n.type === "img" ? n : cloneElement(n, undefined, deep(ch));
+  }
+  return n;
+}
 
 function Hl({ on, children }: { on?: boolean; children: React.ReactNode }) {
   return on ? <span className="np-hl">{children}</span> : <>{children}</>;
@@ -23,7 +45,9 @@ function Signature({ s, hl, spaced = true }: { s: { name: string; position: stri
   );
 }
 
-export function NoticePaper({ kind, data, hl }: Props) {
+export function NoticePaper(props: Props) { return <>{deep(NoticeInner(props))}</>; }
+
+function NoticeInner({ kind, data, hl }: Props) {
   /* eslint-disable-next-line @next/next/no-img-element */
   const logo = (center: boolean) => <img className={`np-logo${center ? " np-logo-c" : ""}`} src={center ? "/notice-logo-bw.jpg" : "/notice-logo.png"} alt="การไฟฟ้าส่วนภูมิภาค" width={130} height={109} />;
   const foot = <div className="np-foot">{TXT.footer.map((t, i) => <div key={i}>{t}</div>)}</div>;
@@ -55,7 +79,7 @@ export function NoticePaper({ kind, data, hl }: Props) {
         <p className="np-j np-ind np-8">{TXT.genBody}</p>
         <p className="np-j np-ind np-8">{TXT.genEnd}</p>
         <p className="np-date np-0">ประกาศ ณ วันที่ {"\u00a0"}<Hl on={hl}>{thaiDateBE(d.announceDate)}</Hl></p>
-        <Signature s={d.signer} hl={hl} />
+        {Signature({ s: d.signer, hl })}
         {foot}
       </div>
     );
@@ -77,7 +101,7 @@ export function NoticePaper({ kind, data, hl }: Props) {
       <p className="np-j np-ind np-16 np-ws">{TXT.letterBody}</p>
       <p className="np-ind np-16">{TXT.letterEnd}</p>
       <p className="np-c np-pre8 np-0">{TXT.letterRegards}</p>
-      <Signature s={d.signer} hl={hl} spaced />
+      {Signature({ s: d.signer, hl, spaced: true })}
       {foot}
     </div>
   );
