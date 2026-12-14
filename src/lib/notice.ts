@@ -92,11 +92,24 @@ export const TXT = {
   footer: [ORG, "โทร 0-4251-6199", "โทรสาร 0-4251-1222"]
 };
 
+const MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+/** 14 ธ.ค. 69 (ใช้ตั้งชื่อไฟล์) */
+export function thaiDateShort(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  return m ? `${Number(m[3])} ${MONTHS_SHORT[Number(m[2]) - 1]} ${String(Number(m[1]) + 543).slice(-2)}` : "";
+}
+/** ชื่อไฟล์ เช่น "ประกาศดับไฟ บ้านโพธิ์ตาก 14 ธ.ค. 69" (วันที่ = วันที่ดับไฟ) */
 export function noticeFileName(kind: NoticeKind, data: GeneralData | LineData, ext: string): string {
-  if (kind === "general") return `ประกาศดับไฟ_${(data as GeneralData).announceDate || todayIso()}.${ext}`;
+  const clean = (t: string) => t.replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (kind === "general") {
+    const g = data as GeneralData;
+    const place = clean(g.village || g.area || "");
+    const date = thaiDateShort(g.periods?.[0]?.date || g.announceDate || todayIso());
+    return `${["ประกาศดับไฟ", place, date].filter(Boolean).join(" ")}.${ext}`;
+  }
   const d = data as LineData;
-  const to = d.to.replace(/[\\/:*?"<>|]/g, "").trim().slice(0, 40) || "หน่วยงาน";
-  return `หนังสือแจ้งดับไฟ_${to}_${d.date || todayIso()}.${ext}`;
+  const to = clean(d.to) || "หน่วยงาน";
+  return `${["หนังสือแจ้งดับไฟ", to, thaiDateShort(d.date || todayIso())].filter(Boolean).join(" ")}.${ext}`;
 }
 
 /** ประกาศที่สร้างจากแบบฟอร์มที่แอดมินอัปโหลด (data.values = ค่าที่กรอก, data.signer = ผู้ลงนาม) */
