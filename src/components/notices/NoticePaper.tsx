@@ -28,14 +28,18 @@ export function addProtectedWords(list: string[]) {
 function protRegex() {
   return (protRe ??= new RegExp("(" + Array.from(PROTECT).sort((x, y) => y.length - x.length).map(esc).join("|") + ")"));
 }
+const RANGE_RE = /(\d{1,2}[.:]\d{2}\u00a0–\u00a0\d{1,2}[.:]\d{2}\u00a0น\.)/;
 function words(s: string): React.ReactNode {
   if (!SEG || !/[\u0E00-\u0E7F]/.test(s)) return s;
   const out: React.ReactNode[] = []; let prev = false; let k = 0;
   const word = (t: string) => { if (prev) out.push(<wbr key={`b${k++}`} />); out.push(<span key={`w${k++}`} className="np-w">{t}</span>); prev = true; };
-  s.split(protRegex()).forEach((part, i) => {
-    if (!part) return;
-    if (i % 2 === 1) { word(part); return; }
-    for (const seg of SEG.segment(part)) { if (seg.isWordLike) word(seg.segment); else { out.push(seg.segment); prev = false; } }
+  s.split(RANGE_RE).forEach((chunk, ci) => {
+    if (ci % 2 === 1) { out.push(<span key={`r${k++}`} className="np-w">{chunk}</span>); prev = false; return; } // ช่วงเวลา "09.00 – 17.00 น." ห้ามตัดบรรทัด
+    chunk.split(protRegex()).forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 1) { word(part); return; }
+      for (const seg of SEG.segment(part)) { if (seg.isWordLike) word(seg.segment); else { out.push(seg.segment); prev = false; } }
+    });
   });
   return out;
 }
