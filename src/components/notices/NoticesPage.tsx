@@ -7,7 +7,7 @@ import { downloadBlob } from "@/lib/plan-image";
 import { buildNoticeDocx } from "@/lib/notice-docx";
 import { buildFromTemplate } from "@/lib/notice-template";
 import { fetchTemplateBytes, loadTemplates } from "@/lib/notice-template-db";
-import { KIND_LABEL, noticeFileName } from "@/lib/notice";
+import { KIND_LABEL, noticeFileName, noticeListLabel } from "@/lib/notice";
 import type { CustomNotice, LineData, Notice, NoticeKind, NoticeTemplate, Signer } from "@/lib/notice";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
@@ -63,7 +63,7 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
   const withoutNotice = plans.filter(p => noticeCount(p.id) === 0 && !p.outage?.notified && p.approval_status !== "draft");
 
   const tplName = (n: Any) => n.kind === "custom" ? (templates.find(t => t.id === n.template_id)?.name ?? "แบบฟอร์มที่อัปโหลด")
-    : n.kind === "general" ? KIND_LABEL.general : `หนังสือถึง ${(n.data as LineData).to}`;
+    : noticeListLabel(n.kind, n.data);
 
   /** ประกาศที่ยังไม่ผูกแผนงาน: ใช้แผนว่าง (id ว่าง = บันทึกเป็น plan_id null) */
   const stubPlan = () => ({ id: "", title: "", location: null, start_at: null, end_at: null, outage: null }) as unknown as WorkPlan;
