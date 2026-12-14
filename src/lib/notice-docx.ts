@@ -75,7 +75,7 @@ function generalXml(tpl: Tpl, d: GeneralData): string {
   return tpl.head + out.join("") + tail;
 }
 
-function lineXml(tpl: Tpl, d: LineData): string {
+function lineBody(tpl: Tpl, d: LineData): string {
   const P = tpl.ps;
   const rDate = rPr(P[8]), rTo = rPr(P[11]), rB = rPr(P[13]), rSg = rPr(P[22]);
   const n = plain(rB), b = bold(rB);
@@ -94,8 +94,11 @@ function lineXml(tpl: Tpl, d: LineData): string {
   const l = signerLines(d.signer);
   out.push(para(P[22], txt(rSg, l.name) + br(rSg) + l.position.map((x, i) => (i ? " " : "") + x).map(x => txt(rSg, x)).join("")));
   for (let i = 23; i < P.length; i++) out.push(P[i]);
-  return tpl.head + out.join("") + tpl.tail;
+  return out.join("");
 }
+const lineXml = (tpl: Tpl, d: LineData) => tpl.head + lineBody(tpl, d) + tpl.tail;
+/** ขึ้นหน้าใหม่ก่อนย่อหน้าแรกของหนังสือฉบับถัดไป (ไม่เพิ่มย่อหน้าว่าง จึงไม่เกิดหน้าเปล่า) */
+const newPage = (body: string) => body.replace(/<w:pPr>/, "<w:pPr><w:pageBreakBefore/>");
 
 export async function buildNoticeDocx(kind: NoticeKind, data: GeneralData | LineData): Promise<Blob> {
   const r = await fetch(kind === "general" ? "/templates/notice-general.docx" : "/templates/notice-line.docx");
@@ -123,4 +126,17 @@ function breakOpportunities(xml: string): string {
       return o + r + c;
     });
   });
+}
+
+/** หนังสือเฉพาะไลน์หลายฉบับ รวมเป็นไฟล์ Word เดียว (ฉบับละหน้า ใช้แม่แบบ/ท้ายกระดาษเดียวกัน) */
+export async function buildLineBundleDocx(list: LineData[]): Promise<Blob> {
+  const r = await fetch("/templates/notice-line.docx");
+  if (!r.ok) throw new Error("โหลดแม่แบบ Word ไม่สำเร็จ");
+  const zip = await JSZip.loadAsync(await r.arrayBuffer());
+  const f = zip.file("word/document.xml");
+  if (!f) throw new Error("แม่แบบ Word ไม่ถูกต้อง");
+  const tpl = split(await f.async("string"));
+  const body = list.map((d, i) => (i === 0 ? lineBody(tpl, d) : newPage(lineBody(tpl, d)))).join("");
+  zip.file("word/document.xml", breakOpportunities(tpl.head + body + tpl.tail));
+  return zip.generateAsync({ type: "blob", mimeType: MIME, compression: "DEFLATE" });
 }
