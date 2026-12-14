@@ -12,13 +12,31 @@ const sp = (n: number) => " ".repeat(n);
 
 /** ตัดบรรทัดไทยตามขอบเขตคำ (กันเบราว์เซอร์ตัดกลางคำ เช่น "ผลก|ระทบ") */
 const SEG = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("th", { granularity: "word" }) : null;
+/** คำที่ตัวแยกคำของเบราว์เซอร์แยกผิด (เช่น "ผลก|ระ|ทบ") ห้ามตัดบรรทัดกลางคำเหล่านี้ */
+const PROTECT = new Set<string>([
+  "ผลกระทบ", "สุขภาพ", "ส่งเสริมสุขภาพ", "รายละเอียด", "ประชาสัมพันธ์", "ประสิทธิภาพ", "อาจสามารถ", "ท่าอุเทน", "นครพนม",
+  "เวินพระบาท", "กุรุคุ", "นาทราย", "นาราชควาย", "วังตามัว", "ขามเฒ่า", "รามราช", "ในเมือง", "โพธิ์ตาก", "หนองญาติ", "บ้านผึ้ง", "คำเตย", "ดงขวาง"
+]);
+let protRe: RegExp | null = null;
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** เพิ่มคำที่ต้องไม่ถูกตัดกลางคำ (เช่น ชื่อตำบลที่แอดมินเพิ่มเอง) */
+export function addProtectedWords(list: string[]) {
+  let ch = false;
+  for (const w of list) { const t = w.trim(); if (t.length >= 3 && !PROTECT.has(t)) { PROTECT.add(t); ch = true; } }
+  if (ch) protRe = null;
+}
+function protRegex() {
+  return (protRe ??= new RegExp("(" + Array.from(PROTECT).sort((x, y) => y.length - x.length).map(esc).join("|") + ")"));
+}
 function words(s: string): React.ReactNode {
   if (!SEG || !/[\u0E00-\u0E7F]/.test(s)) return s;
   const out: React.ReactNode[] = []; let prev = false; let k = 0;
-  for (const seg of SEG.segment(s)) {
-    if (seg.isWordLike) { if (prev) out.push(<wbr key={`b${k++}`} />); out.push(<span key={`w${k++}`} className="np-w">{seg.segment}</span>); prev = true; }
-    else { out.push(seg.segment); prev = false; }
-  }
+  const word = (t: string) => { if (prev) out.push(<wbr key={`b${k++}`} />); out.push(<span key={`w${k++}`} className="np-w">{t}</span>); prev = true; };
+  s.split(protRegex()).forEach((part, i) => {
+    if (!part) return;
+    if (i % 2 === 1) { word(part); return; }
+    for (const seg of SEG.segment(part)) { if (seg.isWordLike) word(seg.segment); else { out.push(seg.segment); prev = false; } }
+  });
   return out;
 }
 function deep(n: React.ReactNode): React.ReactNode {

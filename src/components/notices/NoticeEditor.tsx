@@ -10,7 +10,7 @@ import {
 } from "@/lib/notice";
 import type { GeneralData, LineData, Notice, NoticeKind, Signer } from "@/lib/notice";
 import type { WorkPlan } from "@/types/plan";
-import { NoticePaper } from "./NoticePaper";
+import { NoticePaper, addProtectedWords } from "./NoticePaper";
 
 type Props = {
   plan: WorkPlan; kind: NoticeKind; notice: Notice | null; seed?: LineData | null;
@@ -133,6 +133,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
     const { data: rows, error } = await supabase.from("notice_places").select("id, kind, name, sort_order").order("sort_order").order("name");
     if (error || !rows || rows.length === 0) return; // ยังไม่ได้รัน migration 026 → ใช้รายการเริ่มต้น
     const r = rows as { id: string; kind: string; name: string }[];
+    addProtectedWords(r.map(x => x.name));
     setTambons(r.filter(x => x.kind === "tambon").map(x => ({ id: x.id, name: x.name })));
     setAmphoes(r.filter(x => x.kind === "amphoe").map(x => ({ id: x.id, name: x.name })));
   };
