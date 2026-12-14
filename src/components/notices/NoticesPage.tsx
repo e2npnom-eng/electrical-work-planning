@@ -155,7 +155,7 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
               <tbody>
                 {notices.map(n => { const p = n.plan_id ? planOf(n.plan_id) : undefined; const lk = linking?.id === n.id ? linking : null; return (
                   <tr key={n.id}>
-                    <td>{tplName(n)}</td>
+                    <td className="np-name" title={tplName(n)}>{tplName(n)}</td>
                     <td>
                       {lk ? (
                         <span className="np-link">

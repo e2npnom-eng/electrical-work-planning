@@ -117,7 +117,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
           <b>ประกาศดับไฟ</b>
           <ul className="notice-list">
             {[...(general ? [general] : []), ...letters].map(n => (
-              <li key={n.id}><span>{label(n)}</span>
+              <li key={n.id}><span title={label(n)}>{label(n)}</span>
                 <span className="notice-btns">
                   <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n, startIdx: Math.max(0, letters.findIndex(x => x.id === n.id)) })}>ดู</button>
                   {canDl && <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>}
@@ -142,7 +142,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
                   </span></li>
               ))}
               {[...(general ? [general] : []), ...letters].map(n => (
-                <li key={n.id}><span>{label(n)}</span>
+                <li key={n.id}><span title={label(n)}>{label(n)}</span>
                   <span className="notice-btns">
                     <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n, startIdx: Math.max(0, letters.findIndex(x => x.id === n.id)) })}>เปิด/แก้ไข</button>
                     <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>
