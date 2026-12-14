@@ -47,7 +47,7 @@ export function thaiTime(t: string): string {
   return m ? `${m[1].padStart(2, "0")}.${m[2]}` : "..";
 }
 /** 09.00 – 16.00 น. (ไม่ตัดบรรทัดกลางช่วงเวลา) */
-export const thaiRange = (a: string, b: string, bind = true) => { const s = bind ? "\u00a0" : " "; return `${thaiTime(a)}${s}–${s}${thaiTime(b)}${s}น.`; };
+export const thaiRange = (a: string, b: string, bind = true) => { const s = "\u00a0"; return `${thaiTime(a)}${s}–${s}${thaiTime(b)}${s}น.`; /* ผูกเวลา–เวลา น. ไว้ด้วยกัน ไม่ให้ตัดบรรทัด (bind คงไว้เพื่อความเข้ากันได้) */ };
 export const isTime = (t: string) => /^([01]?\d|2[0-3])[:.][0-5]\d$/.test((t || "").trim());
 export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 /** timestamptz -> "YYYY-MM-DD" และ "HH:mm" (เวลาในเครื่องผู้ใช้) */
