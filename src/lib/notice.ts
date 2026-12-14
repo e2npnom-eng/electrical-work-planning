@@ -121,3 +121,33 @@ export const lineWork = (d: { desc: string; village?: string; tambon?: string; a
   const area = composeArea(d.village ?? "", d.tambon, d.amphoe);
   return d.desc.replace(/\s*\n\s*/g, " ").trim() + (area ? " " + area : "");
 };
+
+
+/** คำที่ตัวแยกคำภาษาไทยของเบราว์เซอร์แยกผิด (เช่น "ผลก|ระ|ทบ") ห้ามตัดบรรทัดกลางคำเหล่านี้ */
+export const PROTECT = new Set<string>([
+  "ผลกระทบ", "สุขภาพ", "ส่งเสริมสุขภาพ", "รายละเอียด", "ประชาสัมพันธ์", "ประสิทธิภาพ", "อาจสามารถ", "ท่าอุเทน", "นครพนม",
+  "เวินพระบาท", "กุรุคุ", "นาทราย", "นาราชควาย", "วังตามัว", "ขามเฒ่า", "รามราช", "ในเมือง", "โพธิ์ตาก", "หนองญาติ", "บ้านผึ้ง", "คำเตย", "ดงขวาง"
+]);
+let protRe: RegExp | null = null;
+const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** เพิ่มคำที่ต้องไม่ถูกตัดกลางคำ (เช่น ชื่อตำบลที่แอดมินเพิ่มเอง) */
+export function addProtectedWords(list: string[]) {
+  let ch = false;
+  for (const w of list) { const t = w.trim(); if (t.length >= 3 && !PROTECT.has(t)) { PROTECT.add(t); ch = true; } }
+  if (ch) protRe = null;
+}
+export function protRegex() {
+  return (protRe ??= new RegExp("(" + Array.from(PROTECT).sort((x, y) => y.length - x.length).map(escRe).join("|") + ")"));
+}
+/** แยกข้อความไทยเป็นคำ (คำที่ห้ามตัดถือเป็นคำเดียว) — ส่วนที่ไม่ใช่คำ เช่น ช่องว่าง คืนมาเป็น word:false */
+export function thaiTokens(s: string): { t: string; word: boolean }[] {
+  const out: { t: string; word: boolean }[] = [];
+  const seg = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("th", { granularity: "word" }) : null;
+  s.split(protRegex()).forEach((part, i) => {
+    if (!part) return;
+    if (i % 2 === 1) { out.push({ t: part, word: true }); return; }
+    if (!seg) { out.push({ t: part, word: false }); return; }
+    for (const g of seg.segment(part)) out.push({ t: g.segment, word: !!g.isWordLike });
+  });
+  return out;
+}

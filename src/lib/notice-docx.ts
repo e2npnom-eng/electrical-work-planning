@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork, LETTER_GAP } from "./notice";
+import { TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork, LETTER_GAP, thaiTokens } from "./notice";
 import type { GeneralData, LineData, NoticeKind } from "./notice";
 
 /**
@@ -104,6 +104,23 @@ export async function buildNoticeDocx(kind: NoticeKind, data: GeneralData | Line
   const f = zip.file("word/document.xml");
   if (!f) throw new Error("แม่แบบ Word ไม่ถูกต้อง");
   const tpl = split(await f.async("string"));
-  zip.file("word/document.xml", kind === "general" ? generalXml(tpl, data as GeneralData) : lineXml(tpl, data as LineData));
+  const xml = kind === "general" ? generalXml(tpl, data as GeneralData) : lineXml(tpl, data as LineData);
+  zip.file("word/document.xml", breakOpportunities(xml));
   return zip.generateAsync({ type: "blob", mimeType: MIME, compression: "DEFLATE" });
+}
+
+/**
+ * Word ตัดบรรทัดไทยไม่ได้กลางประโยคเมื่อไม่มีช่องว่าง (ย่อหน้า "กระจาย" เลยยืดตัวอักษรกว้างผิดปกติ)
+ * จึงใส่ตัวคั่นความกว้างศูนย์ (U+200B) ระหว่างคำในย่อหน้าที่จัดแบบกระจาย ให้ Word มีจุดตัดบรรทัดที่ขอบเขตคำ
+ */
+function breakOpportunities(xml: string): string {
+  return xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, p => {
+    if (!p.includes('w:val="thaiDistribute"')) return p;
+    return p.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, o: string, t: string, c: string) => {
+      if (!/[\u0E00-\u0E7F]/.test(t)) return o + t + c;
+      let prevWord = false; let r = "";
+      for (const g of thaiTokens(t)) { if (g.word && prevWord) r += "\u200b"; r += g.t; prevWord = g.word; }
+      return o + r + c;
+    });
+  });
 }
