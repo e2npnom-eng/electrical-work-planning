@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { downloadBlob } from "@/lib/plan-image";
-import { buildNoticeDocx } from "@/lib/notice-docx";
+import { buildNoticeDocx, buildLineBundleDocx } from "@/lib/notice-docx";
 import {
   DEFAULT_AMPHOE, DEFAULT_TAMBON, GEN_WORK, KIND_LABEL, cleanPlaceName, composeArea, isTime, noticeFileName, splitLocal, todayIso
 } from "@/lib/notice";
@@ -231,15 +231,12 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
   async function word() {
     setErr(""); setMsg("");
-    if (kind === "line" && pages.length > 1) { // หลายฉบับ: ดาวน์โหลดทุกฉบับเป็นไฟล์ zip เดียว
+    if (kind === "line" && pages.length > 1) { // หลายฉบับ: รวมเป็นไฟล์ Word เดียว
       const list = commit(); const bad = firstProblem(list); if (bad) { goto(bad.i); setErr(bad.msg); return; }
       setBusy(true);
       try {
-        const { default: JSZip } = await import("jszip");
-        const zip = new JSZip();
-        for (const [i, pg] of list.entries()) zip.file(`${i + 1}_${noticeFileName("line", pg.data, "docx")}`, await (await buildNoticeDocx("line", pg.data)).arrayBuffer());
-        downloadBlob(await zip.generateAsync({ type: "blob", compression: "DEFLATE" }), `หนังสือแจ้งหน่วยงาน_${list.length}ฉบับ.zip`);
-        setMsg(`สร้างไฟล์ Word ${list.length} ฉบับ (ไฟล์ zip) แล้ว`);
+        downloadBlob(await buildLineBundleDocx(list.map(pg => pg.data)), `หนังสือแจ้งหน่วยงาน_${list.length}ฉบับ.docx`);
+        setMsg(`สร้างไฟล์ Word ${list.length} ฉบับ (รวมเป็นไฟล์เดียว) แล้ว`);
       } catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
       setBusy(false); return;
     }
@@ -403,7 +400,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
               {!readOnly && <button className="btn" disabled={busy} onClick={() => void save()}>{busy ? "กำลังทำงาน..." : local ? "ใช้ประกาศนี้" : saved ? "บันทึกการแก้ไข" : "บันทึก"}</button>}
               {!noDownload && (
                 <button className="btn secondary ne-ico" disabled={busy} onClick={() => void word()}
-                  title={kind === "line" && pages.length > 1 ? `ดาวน์โหลด Word ทุกฉบับ (${pages.length} ฉบับ เป็นไฟล์ zip)` : "ดาวน์โหลด Word"}
+                  title={kind === "line" && pages.length > 1 ? `ดาวน์โหลด Word ทุกฉบับ (${pages.length} ฉบับ รวมเป็นไฟล์เดียว)` : "ดาวน์โหลด Word"}
                   aria-label={kind === "line" && pages.length > 1 ? `ดาวน์โหลด Word ทุกฉบับ ${pages.length} ฉบับ` : "ดาวน์โหลด Word"}>
                   <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
                     <rect x="2" y="3" width="17" height="22" rx="2.5" fill="#2b579a" />
