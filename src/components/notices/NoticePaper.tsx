@@ -1,5 +1,5 @@
 import { Fragment, cloneElement, isValidElement } from "react";
-import { GEN_FIXED, GEN_WORK, LETTER_NO, TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork, LETTER_GAP } from "@/lib/notice";
+import { GEN_FIXED, GEN_WORK, LETTER_NO, TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork, LETTER_GAP, thaiTokens, addProtectedWords } from "@/lib/notice";
 import type { GeneralData, LineData, NoticeKind } from "@/lib/notice";
 
 /**
@@ -11,35 +11,16 @@ type Props = { kind: NoticeKind; data: GeneralData | LineData; hl?: boolean };
 const sp = (n: number) => " ".repeat(n);
 
 /** ตัดบรรทัดไทยตามขอบเขตคำ (กันเบราว์เซอร์ตัดกลางคำ เช่น "ผลก|ระทบ") */
-const SEG = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("th", { granularity: "word" }) : null;
-/** คำที่ตัวแยกคำของเบราว์เซอร์แยกผิด (เช่น "ผลก|ระ|ทบ") ห้ามตัดบรรทัดกลางคำเหล่านี้ */
-const PROTECT = new Set<string>([
-  "ผลกระทบ", "สุขภาพ", "ส่งเสริมสุขภาพ", "รายละเอียด", "ประชาสัมพันธ์", "ประสิทธิภาพ", "อาจสามารถ", "ท่าอุเทน", "นครพนม",
-  "เวินพระบาท", "กุรุคุ", "นาทราย", "นาราชควาย", "วังตามัว", "ขามเฒ่า", "รามราช", "ในเมือง", "โพธิ์ตาก", "หนองญาติ", "บ้านผึ้ง", "คำเตย", "ดงขวาง"
-]);
-let protRe: RegExp | null = null;
-const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** เพิ่มคำที่ต้องไม่ถูกตัดกลางคำ (เช่น ชื่อตำบลที่แอดมินเพิ่มเอง) */
-export function addProtectedWords(list: string[]) {
-  let ch = false;
-  for (const w of list) { const t = w.trim(); if (t.length >= 3 && !PROTECT.has(t)) { PROTECT.add(t); ch = true; } }
-  if (ch) protRe = null;
-}
-function protRegex() {
-  return (protRe ??= new RegExp("(" + Array.from(PROTECT).sort((x, y) => y.length - x.length).map(esc).join("|") + ")"));
-}
 const RANGE_RE = /(\d{1,2}[.:]\d{2}\u00a0–\u00a0\d{1,2}[.:]\d{2}\u00a0น\.)/;
 function words(s: string): React.ReactNode {
-  if (!SEG || !/[\u0E00-\u0E7F]/.test(s)) return s;
+  if (!/[\u0E00-\u0E7F]/.test(s)) return s;
   const out: React.ReactNode[] = []; let prev = false; let k = 0;
-  const word = (t: string) => { if (prev) out.push(<wbr key={`b${k++}`} />); out.push(<span key={`w${k++}`} className="np-w">{t}</span>); prev = true; };
   s.split(RANGE_RE).forEach((chunk, ci) => {
     if (ci % 2 === 1) { out.push(<span key={`r${k++}`} className="np-w">{chunk}</span>); prev = false; return; } // ช่วงเวลา "09.00 – 17.00 น." ห้ามตัดบรรทัด
-    chunk.split(protRegex()).forEach((part, i) => {
-      if (!part) return;
-      if (i % 2 === 1) { word(part); return; }
-      for (const seg of SEG.segment(part)) { if (seg.isWordLike) word(seg.segment); else { out.push(seg.segment); prev = false; } }
-    });
+    for (const g of thaiTokens(chunk)) {
+      if (g.word) { if (prev) out.push(<wbr key={`b${k++}`} />); out.push(<span key={`w${k++}`} className="np-w">{g.t}</span>); prev = true; }
+      else { out.push(g.t); prev = false; }
+    }
   });
   return out;
 }
@@ -128,3 +109,5 @@ function NoticeInner({ kind, data, hl }: Props) {
     </div>
   );
 }
+
+export { addProtectedWords };
