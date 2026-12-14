@@ -173,7 +173,7 @@ export function PlanDetail({
 
         <dl className="facts">
           <div><dt>ผู้ควบคุมงาน</dt><dd>{plan.controller?.full_name ?? "-"}</dd></div>
-          <div><dt>วางแผนโดย</dt><dd>{plan.creator?.full_name ?? "-"}{plan.created_at ? <small className="muted"> เมื่อ {fmtDateTime(plan.created_at)}</small> : null}</dd></div>
+          <div><dt>วางแผนโดย</dt><dd>{plan.creator?.full_name ?? "-"}{plan.created_at ? <small className="muted" style={{ display: "block" }}>เมื่อ {fmtDateTime(plan.created_at)}</small> : null}</dd></div>
           <div><dt>สถานที่</dt><dd>{plan.location}</dd></div>
           <div><dt>ประเภทงาน</dt><dd>{typeLabel(plan.work_type)}</dd></div>
           <div><dt>เริ่ม</dt><dd>{fmtDateTime(plan.start_at)}</dd></div>
