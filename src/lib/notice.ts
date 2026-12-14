@@ -164,3 +164,14 @@ export function thaiTokens(s: string): { t: string; word: boolean }[] {
   });
   return out;
 }
+
+/** ข้อความในรายการประกาศ: ทั่วไป = "ประกาศการไฟฟ้า (ทั่วไป) · บ้านโพธิ์ตาก · 14 ธ.ค. 69", เฉพาะไลน์ = "หนังสือถึง … · บ้าน…" */
+export function noticeListLabel(kind: "general" | "line", data: GeneralData | LineData): string {
+  if (kind === "general") {
+    const g = data as GeneralData;
+    const n = g.periods?.length ?? 0;
+    return ["ประกาศการไฟฟ้า (ทั่วไป)", (g.village || g.area || "").trim(), thaiDateShort(g.periods?.[0]?.date || ""), n > 1 ? `${n} ช่วง` : ""].filter(Boolean).join(" · ");
+  }
+  const d = data as LineData;
+  return ["หนังสือถึง " + d.to, (d.village || "").trim()].filter(Boolean).join(" · ");
+}
