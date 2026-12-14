@@ -1644,3 +1644,6 @@ details.fold[open] > summary { margin-bottom: 4px; }
 .np-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .np-table th, .np-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eee8f6; vertical-align: top; }
 .np-new { display: grid; gap: 8px; padding: 12px; border: 1px dashed #dcd5ea; border-radius: 12px; margin-bottom: 14px; }
+
+/* ชื่อประกาศในตารางแอดมิน: ยาวเกินให้ขึ้น … (ชี้เมาส์เพื่อดูชื่อเต็ม) */
+.np-table td.np-name { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
