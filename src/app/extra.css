@@ -1672,3 +1672,17 @@ section.docx.dp-page article > p { display: block; }
   body.printing-notice .docx-wrapper section.docx.dp-page { height: 296mm; min-height: 0 !important; overflow: hidden; }
   body.printing-notice .docx-wrapper section.docx.dp-page:last-child { break-after: auto; }
 }
+
+/* รถ: ตัวอักษรเล็กลง ชื่อยาวขึ้นบรรทัดใหม่ในการ์ดของตัวเอง + ลากเรียงลำดับ */
+.vehicle-panel .veh-top > span:first-child { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+.vehicle-panel .veh-top b { font-size: 14px; line-height: 1.25; }
+.vehicle-panel .veh-top small { font-size: 11.5px; }
+.vehicle-panel .veh-state { font-size: 10.5px; padding: 1px 7px; }
+.vehicle-panel .veh-row[draggable="true"] { cursor: grab; }
+.vehicle-panel .veh-row.veh-drag { opacity: .4; }
+.vehicle-panel .veh-row.veh-drop { outline: 2px dashed var(--brand, #6a2fb0); outline-offset: 2px; }
+.vm-grip { cursor: grab; color: var(--muted, #8b849c); margin-right: 8px; user-select: none; font-size: 16px; }
+.vm-list li[draggable="true"] { cursor: grab; }
+.vm-list li.dragging { opacity: .4; }
+.vm-list li.drag-over { outline: 2px dashed var(--brand, #6a2fb0); outline-offset: 2px; }
+.vm-btns .vm-mv { min-width: 34px; padding: 0 8px; }
