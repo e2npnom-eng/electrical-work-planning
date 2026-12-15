@@ -6,7 +6,7 @@ import type { Vehicle } from "@/types/plan";
 
 type Supa = ReturnType<typeof createClient>;
 
-/** จัดการรถ (เฉพาะแอดมิน): เพิ่ม / แก้ไข / ซ่อน-เปิดใช้ / ลบ — สิทธิ์ถูกบังคับที่ฐานข้อมูลด้วย */
+/** จัดการรถ (เฉพาะแอดมิน): เพิ่ม / แก้ไข / เรียงลำดับ (ลากหรือกด ▲▼) / ซ่อน-เปิดใช้ / ลบ — สิทธิ์ถูกบังคับที่ฐานข้อมูลด้วย */
 export function VehicleManager({ supabase, onClose, onChanged }: {
   supabase: Supa; onClose: () => void; onChanged: () => void;
 }) {
@@ -32,6 +32,28 @@ export function VehicleManager({ supabase, onClose, onChanged }: {
     if (error) { setErr((friendly && friendly(error.code)) || (error.code === "23505" ? "มีรถชื่อ/รหัสนี้อยู่แล้ว" : error.message)); return false; }
     await load(); onChanged(); return true;
   }
+
+  /** ลากสลับลำดับ (หรือกด ▲▼) แล้วบันทึกเลขลำดับใหม่ 1..n */
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  async function saveOrder(next: Vehicle[]) {
+    const changed = next.map((v, i) => ({ v, order: i + 1 })).filter(x => x.v.sort_order !== x.order);
+    setList(next.map((v, i) => ({ ...v, sort_order: i + 1 })));
+    if (!changed.length) return;
+    setBusy(true); setErr("");
+    const res = await Promise.all(changed.map(x => supabase.from("vehicles").update({ sort_order: x.order }).eq("id", x.v.id)));
+    setBusy(false);
+    const bad = res.find(r => r.error);
+    if (bad?.error) { setErr(bad.error.message); await load(); return; }
+    onChanged();
+  }
+  const moveTo = (id: string, toIdx: number) => {
+    if (!list) return;
+    const from = list.findIndex(v => v.id === id);
+    if (from < 0 || toIdx < 0 || toIdx >= list.length || from === toIdx) return;
+    const next = list.slice(); next.splice(toIdx, 0, next.splice(from, 1)[0]);
+    void saveOrder(next);
+  };
 
   async function add() {
     const c = newCode.trim();
@@ -75,8 +97,13 @@ export function VehicleManager({ supabase, onClose, onChanged }: {
 
         {list === null ? <p className="muted">กำลังโหลด...</p> : list.length === 0 ? <p className="muted">ยังไม่มีรถ</p> : (
           <ul className="vm-list">
-            {list.map(v => (
-              <li key={v.id} className={v.active === false ? "off" : ""}>
+            {list.map((v, idx) => (
+              <li key={v.id} className={`${v.active === false ? "off" : ""}${dragId === v.id ? " dragging" : ""}${overId === v.id && dragId !== v.id ? " drag-over" : ""}`}
+                draggable={editId === null && !busy}
+                onDragStart={e => { setDragId(v.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", v.id); }}
+                onDragOver={e => { if (dragId) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overId !== v.id) setOverId(v.id); } }}
+                onDrop={e => { e.preventDefault(); if (dragId) moveTo(dragId, idx); setDragId(null); setOverId(null); }}
+                onDragEnd={() => { setDragId(null); setOverId(null); }}>
                 {editId === v.id ? (
                   <>
                     <input value={code} onChange={e => setCode(e.target.value)} aria-label="ชื่อ/รหัสรถ" />
@@ -88,8 +115,10 @@ export function VehicleManager({ supabase, onClose, onChanged }: {
                   </>
                 ) : (
                   <>
-                    <span className="vm-name"><b>{v.code}</b>{v.plate && <small className="muted"> {v.plate}</small>}{v.active === false && <em> (ซ่อนอยู่)</em>}</span>
+                    <span className="vm-name"><span className="vm-grip" title="ลากเพื่อเรียงลำดับ" aria-hidden="true">⠿</span><b>{v.code}</b>{v.plate && <small className="muted"> {v.plate}</small>}{v.active === false && <em> (ซ่อนอยู่)</em>}</span>
                     <span className="vm-btns">
+                      <button className="btn secondary vm-mv" disabled={busy || idx === 0} onClick={() => moveTo(v.id, idx - 1)} aria-label={`เลื่อน ${v.code} ขึ้น`} title="เลื่อนขึ้น">▲</button>
+                      <button className="btn secondary vm-mv" disabled={busy || idx === list.length - 1} onClick={() => moveTo(v.id, idx + 1)} aria-label={`เลื่อน ${v.code} ลง`} title="เลื่อนลง">▼</button>
                       <button className="btn secondary" disabled={busy} onClick={() => { setEditId(v.id); setCode(v.code); setPlate(v.plate ?? ""); setErr(""); }}>แก้ไข</button>
                       <button className="btn secondary" disabled={busy} onClick={() => void toggle(v)}>{v.active === false ? "เปิดใช้" : "ซ่อน"}</button>
                       <button className="btn danger" disabled={busy} onClick={() => void remove(v)}>ลบ</button>
