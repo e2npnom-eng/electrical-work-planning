@@ -75,7 +75,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   const [repeatCount, setRepeatCount] = useState(4);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [sameSite, setSameSite] = useState<WorkPlan[]>([]);
-  const [busyIds, setBusyIds] = useState<string[]>([]);
+  const [busyPeople, setBusyPeople] = useState<Record<string, string>>({}); // คน -> แผนงานที่ติดอยู่ในช่วงเวลานี้
   const o0 = plan?.outage ?? null;
   const [outOn, setOutOn] = useState(Boolean(o0));
   const [outFeeder, setOutFeeder] = useState(o0?.feeder ?? "");
@@ -96,13 +96,11 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   const [saving, setSaving] = useState(false);
   const target = useRef<ApprovalStatus | null>(null);
 
-  // ซ่อนคนที่ติดงานอื่นในช่วงเวลานี้ (ยกเว้นคนที่ถูกเลือกไว้แล้วในฟอร์มนี้)
-  const available = employees.filter(e => !busyIds.includes(e.id) || memberIds.includes(e.id) || e.id === controllerId);
-  const hiddenCount = employees.length - available.length;
+  // แสดงทุกคน คนที่ติดงานอื่นในช่วงเวลานี้จะมีป้ายบอกว่าใช้กับแผนงานไหน (เหมือนการเลือกรถ)
   const q = memberQuery.trim().toLowerCase();
   const filteredEmployees = q
-    ? available.filter(e => e.full_name.toLowerCase().includes(q) || e.employee_code.toLowerCase().includes(q))
-    : available;
+    ? employees.filter(e => e.full_name.toLowerCase().includes(q) || e.employee_code.toLowerCase().includes(q))
+    : employees;
 
   function toggleMember(id: string) {
     setMemberIds(cur => cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]);
@@ -128,12 +126,22 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   }, [supabase, startAt, endAt, plan?.id]);
 
   useEffect(() => {
-    if (!startAt || !endAt || new Date(endAt) <= new Date(startAt)) { setBusyIds([]); return; }
+    if (!startAt || !endAt || new Date(endAt) <= new Date(startAt)) { setBusyPeople({}); return; }
     const t = setTimeout(async () => {
-      const { data, error: rpcError } = await supabase.rpc("busy_people", {
-        p_start: new Date(startAt).toISOString(), p_end: new Date(endAt).toISOString(), p_exclude: plan?.id ?? null
-      });
-      if (!rpcError) setBusyIds(((data ?? []) as { person_id: string }[]).map(r => r.person_id));
+      let query = supabase.from("work_plans")
+        .select("id, title, controller_id, work_plan_members(employee_id)")
+        .neq("status", "cancelled")
+        .lt("start_at", new Date(endAt).toISOString()).gt("end_at", new Date(startAt).toISOString());
+      if (plan?.id) query = query.neq("id", plan.id);
+      const { data, error: qError } = await query;
+      if (qError) return;
+      const m: Record<string, string> = {};
+      const add = (id: string | null | undefined, title: string) => { if (!id) return; const cur = m[id] ? m[id].split(", ") : []; if (!cur.includes(title)) m[id] = [...cur, title].join(", "); };
+      for (const r of (data ?? []) as unknown as { title: string; controller_id: string | null; work_plan_members: { employee_id: string }[] | null }[]) {
+        add(r.controller_id, r.title);
+        for (const mm of r.work_plan_members ?? []) add(mm.employee_id, r.title);
+      }
+      setBusyPeople(m);
     }, 300);
     return () => clearTimeout(t);
   }, [supabase, startAt, endAt, plan?.id]);
@@ -354,8 +362,8 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
             <div className="field"><label htmlFor="pf-ctrl">ผู้ควบคุมงาน *</label>
               <PersonPicker className="pf-picker" id="pf-ctrl" ariaLabel="เลือกผู้ควบคุมงาน" value={controllerId} onChange={setControllerId}
                 options={[
-                  ...available.filter(e => e.id === profile.id).map(e => ({ value: e.id, label: e.full_name, sub: `${e.employee_code} · ฉัน`, pinned: true })),
-                  ...available.filter(e => e.id !== profile.id).map(e => ({ value: e.id, label: e.full_name, sub: `${e.employee_code}${e.position ? ` · ${fmtPosition(e.position)}` : ""}` }))
+                  ...employees.filter(e => e.id === profile.id).map(e => ({ value: e.id, label: e.full_name, sub: `${e.employee_code} · ฉัน`, pinned: true })),
+                  ...employees.filter(e => e.id !== profile.id).map(e => ({ value: e.id, label: e.full_name, sub: `${e.employee_code}${e.position ? ` · ${fmtPosition(e.position)}` : ""}` }))
                 ]} />
             </div>
             <div className="field"><label htmlFor="pf-loc">สถานที่ปฏิบัติงาน *</label>
@@ -430,17 +438,24 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
             </div>
             <input type="search" className="member-search" placeholder="ค้นหาชื่อหรือรหัสพนักงาน"
               aria-label="ค้นหาทีมงาน" value={memberQuery} onChange={e => setMemberQuery(e.target.value)} />
-            {hiddenCount > 0 && <p className="muted" style={{ margin: "0 0 8px", fontSize: 13 }}>ซ่อน {hiddenCount} คนที่มีงานอื่นในช่วงเวลานี้แล้ว (ดูได้ในปฏิทิน)</p>}
-            <div className="member-list" role="group" aria-label="รายชื่อทีมงาน">
+            <div className="member-list vehicle-list" role="group" aria-label="รายชื่อทีมงาน">
               {filteredEmployees.length === 0 && <p className="muted" style={{ margin: 0, padding: 12 }}>ไม่พบรายชื่อที่ค้นหา</p>}
-              {filteredEmployees.map(e => (
-                <label key={e.id} className="member-item">
-                  <input type="checkbox" checked={memberIds.includes(e.id)} onChange={() => toggleMember(e.id)} />
-                  <span>{e.full_name}</span>
-                  <small>{e.employee_code}</small>
-                </label>
-              ))}
+              {filteredEmployees.map(e => {
+                const used = busyPeople[e.id];
+                const checked = memberIds.includes(e.id);
+                return (
+                  <label key={e.id} className={`member-item${used && !checked ? " is-busy" : ""}`}>
+                    <input type="checkbox" checked={checked} onChange={() => toggleMember(e.id)} />
+                    <span>{e.full_name}</span>
+                    <small>{e.employee_code}</small>
+                    {used && <em className="veh-used" title={used}>ติดงาน: {used}</em>}
+                  </label>
+                );
+              })}
             </div>
+            {memberIds.some(id => busyPeople[id]) && (
+              <p className="warn-box" style={{ marginTop: 8 }}>ทีมงานที่เลือกมีแผนงานอื่นในช่วงเวลานี้ — บันทึกได้ แต่ควรตรวจสอบกับผู้เกี่ยวข้อง</p>
+            )}
           </div>
           {vehicles.length > 0 && (
             <div className="field">
