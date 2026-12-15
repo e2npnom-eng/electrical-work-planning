@@ -15,7 +15,7 @@ import type { ApprovalStatus, Conflict, Vehicle, WorkPlan } from "@/types/plan";
 import { fmtPosition } from "@/lib/roster";
 import { NoticeEditor } from "@/components/notices/NoticeEditor";
 import { CustomNoticeEditor } from "@/components/notices/CustomNoticeEditor";
-import { loadTemplates } from "@/lib/notice-template-db";
+import { isLineTemplate, loadTemplates } from "@/lib/notice-template-db";
 import type { NoticeTemplate } from "@/lib/notice";
 import type { Row } from "@/lib/notice-template";
 import { NoticeSection } from "@/components/notices/NoticeSection";
@@ -86,12 +86,12 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   const [outNotified, setOutNotified] = useState(o0?.notified ?? false);
   const [outNote, setOutNote] = useState(o0?.note ?? "");
   // ประกาศดับไฟที่ผู้อนุมัติ(แอดมิน)ร่างไว้ในฟอร์ม จะบันทึกพร้อมแผน (กรณีแผนยังไม่มีข้อมูลดับไฟในระบบ)
-  const [pending, setPending] = useState<{ kind: NoticeKind; data: GeneralData | LineData }[]>([]);
+  const [pending, setPending] = useState<{ kind: NoticeKind; data: GeneralData | LineData; templateId?: string | null }[]>([]);
   const [signers, setSigners] = useState<Signer[]>([]);
   const [tpls, setTpls] = useState<NoticeTemplate[]>([]);
   const [pendingCustom, setPendingCustom] = useState<{ templateId: string; values: Row; signer: { name: string; position: string } }[]>([]);
   const [customEd, setCustomEd] = useState<{ tpl: NoticeTemplate; idx: number } | null>(null);
-  const [noticeEd, setNoticeEd] = useState<{ kind: NoticeKind; idx: number } | null>(null);
+  const [noticeEd, setNoticeEd] = useState<{ kind: NoticeKind; idx: number; tpl?: { id: string; name: string } } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const target = useRef<ApprovalStatus | null>(null);
@@ -196,7 +196,7 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
   async function savePending(planId: string): Promise<string | null> {
     if (!outOn || (pending.length === 0 && pendingCustom.length === 0)) return null;
     const { error } = await supabase.from("outage_notices").insert([
-      ...pending.map(n => ({ plan_id: planId, kind: n.kind, data: n.data, created_by: profile.id })),
+      ...pending.map(n => ({ plan_id: planId, kind: n.kind, template_id: n.templateId ?? null, data: n.data, created_by: profile.id })),
       ...pendingCustom.map(n => ({ plan_id: planId, kind: "custom", template_id: n.templateId, data: { values: n.values, signer: n.signer }, created_by: profile.id }))
     ]);
     return error ? error.message : null;
@@ -527,9 +527,9 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
                                 <button type="button" className="btn secondary" onClick={() => setPendingCustom(pendingCustom.filter((_, j) => j !== i))}>ลบ</button>
                               </span></li>); })}
                           {pending.map((n, i) => (
-                            <li key={i}><span>{n.kind === "general" ? "ประกาศการไฟฟ้า (ทั่วไป)" : `หนังสือถึง ${(n.data as LineData).to} · ${thaiDate((n.data as LineData).date)}`}</span>
+                            <li key={i}><span>{n.kind === "general" ? "ประกาศการไฟฟ้า (ทั่วไป)" : `${n.templateId ? (tpls.find(x => x.id === n.templateId)?.name ?? "หนังสือ") + " · " : ""}หนังสือถึง ${(n.data as LineData).to} · ${thaiDate((n.data as LineData).date)}`}</span>
                               <span className="notice-btns">
-                                <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: n.kind, idx: i })}>เปิด/แก้ไข</button>
+                                <button type="button" className="btn secondary" onClick={() => { const t = n.templateId ? tpls.find(x => x.id === n.templateId) : undefined; setNoticeEd({ kind: n.kind, idx: i, tpl: t ? { id: t.id, name: t.name } : undefined }); }}>เปิด/แก้ไข</button>
                                 <button type="button" className="btn secondary" onClick={() => setPending(pending.filter((_, j) => j !== i))}>ลบ</button>
                               </span></li>
                           ))}
@@ -538,7 +538,9 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
                       <div className="chips">
                         {!pending.some(n => n.kind === "general") && tplOn("general") && <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: "general", idx: -1 })}>+ {KIND_LABEL.general}</button>}
                         {tplOn("line") && <button type="button" className="btn secondary" onClick={() => setNoticeEd({ kind: "line", idx: -1 })}>+ {KIND_LABEL.line}</button>}
-                        {tpls.filter(t => !t.key && t.active).map(t => <button key={t.id} type="button" className="btn secondary" onClick={() => setCustomEd({ tpl: t, idx: -1 })}>+ {t.name}</button>)}
+                        {tpls.filter(t => !t.key && t.active).map(t => <button key={t.id} type="button" className="btn secondary" onClick={async () => { // แบบฟอร์มหนังสือเฉพาะไลน์ใช้หน้าจอเดียวกับแบบมาตรฐาน (เหมือนแผนที่สร้างแล้ว)
+                          if (await isLineTemplate(supabase, t.id)) setNoticeEd({ kind: "line", idx: -1, tpl: { id: t.id, name: t.name } }); else setCustomEd({ tpl: t, idx: -1 });
+                        }}>+ {t.name}</button>)}
                       </div>
                       <label className="outage-toggle notice-tick">
                         <input type="checkbox" checked={outNotified} onChange={e => setOutNotified(e.target.checked)} />
@@ -560,17 +562,21 @@ export function PlanForm({ profile, employees, vehicles, plan, prefill, onClose,
               onLocal={v => setPendingCustom(list => customEd.idx >= 0 ? list.map((n, i) => (i === customEd.idx ? { ...n, ...v } : n)) : [...list, { templateId: customEd.tpl.id, ...v }])}
               onClose={() => setCustomEd(null)} onSaved={() => undefined} />
           )}
-          {noticeEd && (
-            <NoticeEditor plan={noticeStub()} kind={noticeEd.kind} notice={null} signers={signers} supabase={supabase} profileId={profile.id} local
-              initial={noticeEd.idx >= 0 ? pending[noticeEd.idx].data : null}
-              seed={noticeEd.kind === "line" ? ((pending.find(n => n.kind === "line")?.data as LineData | undefined) ?? null) : null}
-              onLocal={(kind, data) => setPending(list => noticeEd.idx >= 0 ? list.map((n, i) => (i === noticeEd.idx ? { kind, data } : n)) : [...list, { kind, data }])}
-              onClose={() => setNoticeEd(null)} onSaved={() => undefined} onSignersChanged={() => void loadSigners()} 
-              letters={noticeEd.kind === "line" ? pending.filter(n => n.kind === "line").map(n => ({ data: n.data as LineData })) : undefined}
-              startIdx={noticeEd.kind === "line" && noticeEd.idx >= 0 ? pending.slice(0, noticeEd.idx).filter(n => n.kind === "line").length : undefined}
-              addNew={noticeEd.kind === "line" && noticeEd.idx < 0}
-              onLocalLines={list => setPending(cur => [...cur.filter(n => n.kind !== "line"), ...list.map(data => ({ kind: "line" as const, data }))])} />
-          )}
+          {noticeEd && (() => {
+            const tid = noticeEd.tpl?.id ?? null;
+            const same = (n: { kind: NoticeKind; templateId?: string | null }) => n.kind === "line" && (n.templateId ?? null) === tid; // หนังสือไลน์ชุดเดียวกัน (แบบมาตรฐาน หรือแบบฟอร์มเดียวกัน)
+            return (
+              <NoticeEditor plan={noticeStub()} kind={noticeEd.kind} notice={null} signers={signers} supabase={supabase} profileId={profile.id} local tpl={noticeEd.tpl ?? null}
+                initial={noticeEd.idx >= 0 ? pending[noticeEd.idx].data : null}
+                seed={noticeEd.kind === "line" ? ((pending.find(same)?.data as LineData | undefined) ?? null) : null}
+                onLocal={(kind, data) => setPending(list => noticeEd.idx >= 0 ? list.map((n, i) => (i === noticeEd.idx ? { ...n, kind, data } : n)) : [...list, { kind, data, templateId: tid }])}
+                onClose={() => setNoticeEd(null)} onSaved={() => undefined} onSignersChanged={() => void loadSigners()}
+                letters={noticeEd.kind === "line" ? pending.filter(same).map(n => ({ data: n.data as LineData })) : undefined}
+                startIdx={noticeEd.kind === "line" && noticeEd.idx >= 0 ? pending.slice(0, noticeEd.idx).filter(same).length : undefined}
+                addNew={noticeEd.kind === "line" && noticeEd.idx < 0}
+                onLocalLines={list => setPending(cur => [...cur.filter(n => !same(n)), ...list.map(data => ({ kind: "line" as const, data, templateId: tid }))])} />
+            );
+          })()}
 
           {cur === "approved" && !isAdmin && (
             <p className="note-box">แผนนี้อนุมัติแล้ว หากแก้ชื่อ วันเวลา สถานที่ ผู้ควบคุม ประเภทงาน หรือทีมงาน แผนจะกลับไปสถานะ “{APPROVALS.pending.label}” เพื่อให้ผู้ดูแลอนุมัติใหม่</p>
