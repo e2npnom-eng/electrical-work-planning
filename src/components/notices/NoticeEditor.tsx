@@ -4,9 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { downloadBlob } from "@/lib/plan-image";
-import { buildNoticeDocx, buildLineBundleDocx } from "@/lib/notice-docx";
+import { buildNoticeDocx, buildLineBundleDocx, buildTemplateDocx, buildTemplateBundleDocx } from "@/lib/notice-docx";
+import { fetchTemplateBytes } from "@/lib/notice-template-db";
 import {
-  DEFAULT_AMPHOE, DEFAULT_TAMBON, GEN_WORK, KIND_LABEL, cleanPlaceName, composeArea, isTime, noticeFileName, splitLocal, todayIso
+  DEFAULT_AMPHOE, DEFAULT_TAMBON, GEN_WORK, KIND_LABEL, cleanPlaceName, lineToRow, composeArea, isTime, noticeFileName, splitLocal, todayIso
 } from "@/lib/notice";
 import type { GeneralData, LineData, Notice, NoticeKind, Signer } from "@/lib/notice";
 import type { WorkPlan } from "@/types/plan";
@@ -26,6 +27,8 @@ type Props = {
   readOnly?: boolean;
   /** ซ่อนปุ่มดาวน์โหลด Word/PDF (ผู้ใช้ทั่วไปดูได้อย่างเดียว) */
   noDownload?: boolean;
+  /** หนังสือเฉพาะไลน์จากแบบฟอร์มที่อัปโหลด/สำเนา: หน้าจอเดียวกับแบบมาตรฐาน แต่ไฟล์ Word ออกจากแบบฟอร์มนั้น */
+  tpl?: { id: string; name: string } | null;
 };
 export type LinePage = { id?: string; data: LineData };
 
@@ -98,7 +101,7 @@ function TimeField({ id, value, onChange }: { id: string; value: string; onChang
     onChange={e => onChange(e.target.value.replace(/[^\d:.]/g, ""))} aria-invalid={bad} />;
 }
 
-export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, letters, startIdx, addNew, onLocalLines, readOnly, noDownload }: Props) {
+export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, profileId, initial, local, onLocal, onClose, onSaved, onSignersChanged, letters, startIdx, addNew, onLocalLines, readOnly, noDownload, tpl }: Props) {
   const [init] = useState(() => {
     if (kind !== "line") return null;
     const base: LinePage[] = letters ? letters.map(x => ({ id: x.id, data: clone(x.data) }))
@@ -201,8 +204,8 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
     let last: Notice | null = null;
     for (const p of list) {
       const res = p.id
-        ? await supabase.from("outage_notices").update({ data: p.data, updated_at: new Date().toISOString() }).eq("id", p.id).select("id, plan_id, kind, data, updated_at").single()
-        : await supabase.from("outage_notices").insert({ plan_id: plan.id || null, kind: "line", data: p.data, created_by: profileId }).select("id, plan_id, kind, data, updated_at").single();
+        ? await supabase.from("outage_notices").update({ data: p.data, updated_at: new Date().toISOString() }).eq("id", p.id).select("id, plan_id, kind, template_id, data, updated_at").single()
+        : await supabase.from("outage_notices").insert({ plan_id: plan.id || null, kind: "line", template_id: tpl?.id ?? null, data: p.data, created_by: profileId }).select("id, plan_id, kind, template_id, data, updated_at").single();
       if (res.error || !res.data) { setBusy(false); setPages([...out, ...list.slice(out.length)]); setErr(res.error?.message ?? "บันทึกไม่สำเร็จ"); return null; }
       last = res.data as unknown as Notice; out.push({ id: last.id, data: p.data });
     }
@@ -231,6 +234,17 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
   async function word() {
     setErr(""); setMsg("");
+    if (kind === "line" && tpl) { // แบบฟอร์มที่อัปโหลด: ออก Word จากแบบฟอร์มนั้น (หลายฉบับรวมเป็นไฟล์เดียว)
+      const list = commit(); const bad = firstProblem(list); if (bad) { goto(bad.i); setErr(bad.msg); return; }
+      setBusy(true);
+      try {
+        const bytes = await fetchTemplateBytes(supabase, tpl.id);
+        const items = list.map(pg => ({ values: lineToRow(pg.data), signer: pg.data.signer }));
+        if (list.length > 1) { downloadBlob(await buildTemplateBundleDocx(bytes, items), `หนังสือแจ้งหน่วยงาน_${list.length}ฉบับ.docx`); setMsg(`สร้างไฟล์ Word ${list.length} ฉบับ (รวมเป็นไฟล์เดียว) แล้ว`); }
+        else { downloadBlob(await buildTemplateDocx(bytes, items[0].values, items[0].signer), noticeFileName("line", list[0].data, "docx")); setMsg("สร้างไฟล์ Word แล้ว"); }
+      } catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
+      setBusy(false); return;
+    }
     if (kind === "line" && pages.length > 1) { // หลายฉบับ: รวมเป็นไฟล์ Word เดียว
       const list = commit(); const bad = firstProblem(list); if (bad) { goto(bad.i); setErr(bad.msg); return; }
       setBusy(true);
@@ -327,9 +341,9 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
   );
 
   return (
-    <div className="overlay notice-overlay" role="dialog" aria-modal="true" aria-label={KIND_LABEL[kind]}>
+    <div className="overlay notice-overlay" role="dialog" aria-modal="true" aria-label={tpl?.name ?? KIND_LABEL[kind]}>
       <section className="modal notice-modal">
-        <div className="modal-head"><div><h2>{KIND_LABEL[kind]}</h2><p className="muted ne-sub">{plan.id ? `แผนงาน: ${plan.title}` : "ยังไม่ผูกแผนงาน (ผูกทีหลังได้ที่หน้ารายการประกาศ)"}</p></div>
+        <div className="modal-head"><div><h2>{tpl?.name ?? KIND_LABEL[kind]}</h2><p className="muted ne-sub">{plan.id ? `แผนงาน: ${plan.title}` : "ยังไม่ผูกแผนงาน (ผูกทีหลังได้ที่หน้ารายการประกาศ)"}</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="ปิด">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button></div>
@@ -389,7 +403,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
                 <div className="field"><label htmlFor="ne-aff">ผู้ใช้ไฟฟ้าในพื้นที่ที่ได้รับผลกระทบ *</label>
                   <input id="ne-aff" value={l.affected} onChange={e => set<LineData>({ affected: e.target.value })} placeholder="เช่น องค์การบริหารส่วนตำบลคำเตย" /></div>
                 {signerSelect}
-                <p className="muted ne-fixed">เลขที่หนังสือ มท.5306.46/กฟจ.นพ. และข้อความอื่นล็อกตามแบบ</p>
+                <p className="muted ne-fixed">{tpl ? "ตัวอย่างเป็นแบบมาตรฐาน — ไฟล์ Word ใช้ข้อความตามแบบฟอร์มของคุณ" : "เลขที่หนังสือ มท.5306.46/กฟจ.นพ. และข้อความอื่นล็อกตามแบบ"}</p>
               </>
             )}
             </fieldset>

@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { PLAN_SELECT, fmtDate } from "@/lib/plan-meta";
 import { downloadBlob } from "@/lib/plan-image";
-import { buildNoticeDocx } from "@/lib/notice-docx";
+import { buildNoticeDocx, buildTemplateDocx } from "@/lib/notice-docx";
 import { buildFromTemplate } from "@/lib/notice-template";
-import { fetchTemplateBytes, loadTemplates } from "@/lib/notice-template-db";
-import { KIND_LABEL, noticeFileName, noticeListLabel } from "@/lib/notice";
+import { fetchTemplateBytes, isLineTemplate, loadTemplates } from "@/lib/notice-template-db";
+import { KIND_LABEL, lineToRow, noticeFileName, noticeListLabel } from "@/lib/notice";
 import type { CustomNotice, LineData, Notice, NoticeKind, NoticeTemplate, Signer } from "@/lib/notice";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
@@ -16,7 +16,7 @@ import { NoticeEditor } from "./NoticeEditor";
 import { NoticeTemplateManager } from "./NoticeTemplateManager";
 
 type Any = Notice | CustomNotice;
-type Open = { plan: WorkPlan; kind: NoticeKind; notice: Notice | null; seed?: LineData | null; startIdx?: number; addNew?: boolean } | { plan: WorkPlan; tpl: NoticeTemplate; cnotice: CustomNotice | null };
+type Open = { plan: WorkPlan; kind: NoticeKind; notice: Notice | null; seed?: LineData | null; startIdx?: number; addNew?: boolean; tpl?: { id: string; name: string } | null; grp?: string | null } | { plan: WorkPlan; tpl: NoticeTemplate; cnotice: CustomNotice | null };
 
 export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
   const supabase = useMemo(() => createClient(), []);
@@ -67,7 +67,7 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
 
   /** ประกาศที่ยังไม่ผูกแผนงาน: ใช้แผนว่าง (id ว่าง = บันทึกเป็น plan_id null) */
   const stubPlan = () => ({ id: "", title: "", location: null, start_at: null, end_at: null, outage: null }) as unknown as WorkPlan;
-  function startNew(planId: string, tplId: string) {
+  async function startNew(planId: string, tplId: string) {
     setErr("");
     const plan = planId ? planOf(planId) : stubPlan(); const t = templates.find(x => x.id === tplId);
     if (!plan || !t) { setErr("เลือกแบบฟอร์มก่อน"); return; }
@@ -76,20 +76,24 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
       setOpen({ plan, kind: "general", notice: ex ?? null });
     } else if (t.key === "line") {
       setOpen({ plan, kind: "line", notice: null, addNew: true });
+    } else if (await isLineTemplate(supabase, t.id)) {
+      setOpen({ plan, kind: "line", notice: null, addNew: true, tpl: { id: t.id, name: t.name }, grp: t.id });
     } else setOpen({ plan, tpl: t, cnotice: null });
   }
   function openNotice(n: Any) {
     const plan = n.plan_id ? planOf(n.plan_id) : stubPlan(); if (!plan) { setErr("ไม่พบแผนงานของประกาศนี้ในช่วงที่แสดง"); return; }
     if (n.kind === "custom") { const t = templates.find(x => x.id === n.template_id); if (t) setOpen({ plan, tpl: t, cnotice: n }); }
     else {
-      const ls = notices.filter((x): x is Notice => !!plan.id && x.plan_id === plan.id && x.kind === "line");
-      setOpen({ plan, kind: n.kind, notice: n, startIdx: Math.max(0, ls.findIndex(x => x.id === n.id)) });
+      const ls = notices.filter((x): x is Notice => !!plan.id && x.plan_id === plan.id && x.kind === "line" && (x.template_id ?? null) === (n.template_id ?? null));
+      const t = n.template_id ? templates.find(x => x.id === n.template_id) : null;
+      setOpen({ plan, kind: n.kind, notice: n, startIdx: Math.max(0, ls.findIndex(x => x.id === n.id)), tpl: t ? { id: t.id, name: t.name } : null, grp: n.template_id ?? null });
     }
   }
   async function word(n: Any) {
     setErr("");
     try {
       if (n.kind === "custom") downloadBlob(await buildFromTemplate(await fetchTemplateBytes(supabase, n.template_id), n.data.values as never, n.data.signer), `${tplName(n)}_${n.updated_at.slice(0, 10)}.docx`);
+      else if (n.template_id && n.kind === "line") { const d = n.data as LineData; downloadBlob(await buildTemplateDocx(await fetchTemplateBytes(supabase, n.template_id), lineToRow(d), d.signer), noticeFileName("line", d, "docx")); }
       else downloadBlob(await buildNoticeDocx(n.kind, n.data), noticeFileName(n.kind, n.data, "docx"));
     } catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
   }
@@ -133,7 +137,7 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
                   {plans.map(p => <option key={p.id} value={p.id}>{fmtDate(p.outage!.outage_start)} · {p.title} · {p.outage!.area}{noticeCount(p.id) ? ` (มีประกาศ ${noticeCount(p.id)})` : ""}</option>)}
                 </select></div>
             </div>
-            <div className="chips"><button type="button" className="btn" onClick={() => startNew(pickPlan, pickTpl)}>เริ่มสร้าง</button></div>
+            <div className="chips"><button type="button" className="btn" onClick={() => void startNew(pickPlan, pickTpl)}>เริ่มสร้าง</button></div>
           </div>
 
           {withoutNotice.length > 0 && (
@@ -189,11 +193,12 @@ export function NoticesPage({ profile }: { profile: EmployeeProfile }) {
 
       {open && "kind" in open && (
         <NoticeEditor plan={open.plan} kind={open.kind} notice={open.notice} seed={open.seed} signers={signers} supabase={supabase} profileId={profile.id}
-          letters={open.kind === "line" ? notices.filter((n): n is Notice => !!open.plan.id && n.plan_id === open.plan.id && n.kind === "line").map(n => ({ id: n.id, data: n.data as LineData })) : undefined}
+          tpl={open.tpl}
+          letters={open.kind === "line" ? notices.filter((n): n is Notice => !!open.plan.id && n.plan_id === open.plan.id && n.kind === "line" && (n.template_id ?? null) === (open.grp ?? null)).map(n => ({ id: n.id, data: n.data as LineData })) : undefined}
           startIdx={open.startIdx} addNew={open.addNew}
           onClose={() => setOpen(null)} onSignersChanged={() => void load()} onSaved={() => void load()} />
       )}
-      {open && "tpl" in open && (
+      {open && "cnotice" in open && (
         <CustomNoticeEditor plan={open.plan} template={open.tpl} notice={open.cnotice} signers={signers} supabase={supabase} profileId={profile.id}
           onClose={() => setOpen(null)} onSaved={() => void load()} />
       )}

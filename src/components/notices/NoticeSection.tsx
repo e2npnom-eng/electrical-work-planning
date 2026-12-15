@@ -4,15 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { equipmentLabel, fmtDateTime } from "@/lib/plan-meta";
 import { downloadBlob } from "@/lib/plan-image";
-import { buildNoticeDocx } from "@/lib/notice-docx";
-import { KIND_LABEL, noticeFileName, noticeListLabel } from "@/lib/notice";
+import { buildNoticeDocx, buildTemplateDocx } from "@/lib/notice-docx";
+import { KIND_LABEL, lineToRow, noticeFileName, noticeListLabel } from "@/lib/notice";
 import type { CustomNotice, LineData, Notice, NoticeKind, NoticeTemplate, Signer } from "@/lib/notice";
 import type { EmployeeProfile } from "@/types/employee";
 import type { WorkPlan } from "@/types/plan";
 import { NoticeEditor } from "./NoticeEditor";
 import { CustomNoticeEditor } from "./CustomNoticeEditor";
 import { buildFromTemplate } from "@/lib/notice-template";
-import { fetchTemplateBytes, loadTemplates as fetchTemplates } from "@/lib/notice-template-db";
+import { fetchTemplateBytes, isLineTemplate, loadTemplates as fetchTemplates } from "@/lib/notice-template-db";
 
 type Info = { notified: boolean; notified_at: string | null; notified_source: string | null };
 
@@ -36,7 +36,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
   const [templates, setTemplates] = useState<NoticeTemplate[]>([]);
   const [custom, setCustom] = useState<{ template: NoticeTemplate; notice: CustomNotice | null } | null>(null);
   const [signers, setSigners] = useState<Signer[]>([]);
-  const [editor, setEditor] = useState<{ kind: NoticeKind; notice: Notice | null; seed?: LineData | null; startIdx?: number; addNew?: boolean } | null>(null);
+  const [editor, setEditor] = useState<{ kind: NoticeKind; notice: Notice | null; seed?: LineData | null; startIdx?: number; addNew?: boolean; tpl?: { id: string; name: string } | null; grp?: string | null } | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -78,7 +78,14 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
   }
   async function word(n: Notice) {
     setErr("");
-    try { downloadBlob(await buildNoticeDocx(n.kind, n.data), noticeFileName(n.kind, n.data, "docx")); }
+    try {
+      let blob: Blob | null = null;
+      if (n.template_id && n.kind === "line") { // ออกจากแบบฟอร์มที่อัปโหลด (ผู้ใช้ที่อ่านแบบฟอร์มไม่ได้ จะได้แบบมาตรฐานแทน)
+        const d = n.data as LineData;
+        try { blob = await buildTemplateDocx(await fetchTemplateBytes(supabase, n.template_id), lineToRow(d), d.signer); } catch { blob = null; }
+      }
+      downloadBlob(blob ?? await buildNoticeDocx(n.kind, n.data), noticeFileName(n.kind, n.data, "docx"));
+    }
     catch (e) { setErr(e instanceof Error ? e.message : "สร้างไฟล์ Word ไม่สำเร็จ"); }
   }
 
@@ -95,6 +102,17 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
 
   const general = notices.find(n => n.kind === "general") ?? null;
   const letters = notices.filter(n => n.kind === "line");
+  const tplOf = (n: Notice) => (n.template_id ? templates.find(t => t.id === n.template_id) ?? null : null);
+  /** เปิดหนังสือเฉพาะไลน์: ฉบับที่สร้างจากแบบฟอร์มที่อัปโหลดใช้หน้าจอเดียวกัน (พลิกหน้าได้เฉพาะฉบับจากแบบฟอร์มเดียวกัน) */
+  const openNotice = (n: Notice) => {
+    const t = tplOf(n); const grp = letters.filter(x => (x.template_id ?? null) === (n.template_id ?? null));
+    setEditor({ kind: n.kind, notice: n, startIdx: Math.max(0, grp.findIndex(x => x.id === n.id)), tpl: t ? { id: t.id, name: t.name } : null, grp: n.template_id ?? null });
+  };
+  async function addFromTemplate(t: NoticeTemplate) {
+    setErr("");
+    if (await isLineTemplate(supabase, t.id)) setEditor({ kind: "line", notice: null, addNew: true, tpl: { id: t.id, name: t.name }, grp: t.id });
+    else setCustom({ template: t, notice: null });
+  }
   const label = (n: Notice) => noticeListLabel(n.kind as "general" | "line", n.data);
 
   return (
@@ -119,7 +137,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
             {[...(general ? [general] : []), ...letters].map(n => (
               <li key={n.id}><span title={label(n)}>{label(n)}</span>
                 <span className="notice-btns">
-                  <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n, startIdx: Math.max(0, letters.findIndex(x => x.id === n.id)) })}>ดู</button>
+                  <button type="button" className="btn secondary" onClick={() => openNotice(n)}>ดู</button>
                   {canDl && <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>}
                 </span></li>
             ))}
@@ -144,7 +162,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
               {[...(general ? [general] : []), ...letters].map(n => (
                 <li key={n.id}><span title={label(n)}>{label(n)}</span>
                   <span className="notice-btns">
-                    <button type="button" className="btn secondary" onClick={() => setEditor({ kind: n.kind, notice: n, startIdx: Math.max(0, letters.findIndex(x => x.id === n.id)) })}>เปิด/แก้ไข</button>
+                    <button type="button" className="btn secondary" onClick={() => openNotice(n)}>เปิด/แก้ไข</button>
                     <button type="button" className="btn secondary" onClick={() => void word(n)}>Word</button>
                     <button type="button" className="btn secondary" onClick={() => void remove(n)}>ลบ</button>
                   </span></li>
@@ -155,7 +173,7 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
             {!general && tplOn("general") && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "general", notice: null })}>+ {KIND_LABEL.general}</button>}
             {tplOn("line") && <button type="button" className="btn secondary" onClick={() => setEditor({ kind: "line", notice: null, addNew: true })}>
               + {letters.length ? "หนังสือหน่วยงานอื่น" : KIND_LABEL.line}</button>}
-            {customTpls.map(t => <button key={t.id} type="button" className="btn secondary" onClick={() => setCustom({ template: t, notice: null })}>+ {t.name}</button>)}
+            {customTpls.map(t => <button key={t.id} type="button" className="btn secondary" onClick={() => void addFromTemplate(t)}>+ {t.name}</button>)}
             <a className="btn secondary" href="/notices">⚙ จัดการแบบฟอร์ม</a>
           </div>
           <label className="outage-toggle notice-tick">
@@ -179,7 +197,8 @@ export function NoticeSection({ plan, profile, supabase, onNotifiedChange, compa
           onClose={() => setEditor(null)} onSignersChanged={() => void loadSigners()}
           onSaved={() => void loadNotices()}
           readOnly={!isAdmin} noDownload={!canDl}
-          letters={editor.kind === "line" ? letters.map(n => ({ id: n.id, data: n.data as LineData })) : undefined}
+          tpl={editor.tpl}
+          letters={editor.kind === "line" ? letters.filter(n => (n.template_id ?? null) === (editor.grp ?? null)).map(n => ({ id: n.id, data: n.data as LineData })) : undefined}
           startIdx={editor.startIdx} addNew={editor.addNew} />
       )}
     </section>
