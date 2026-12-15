@@ -12,6 +12,7 @@ import {
 import type { GeneralData, LineData, Notice, NoticeKind, Signer } from "@/lib/notice";
 import type { WorkPlan } from "@/types/plan";
 import { NoticePaper, addProtectedWords } from "./NoticePaper";
+import { TplPaper } from "./TplPaper";
 
 type Props = {
   plan: WorkPlan; kind: NoticeKind; notice: Notice | null; seed?: LineData | null;
@@ -123,6 +124,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
   const [sName, setSName] = useState("");
   const [sPos, setSPos] = useState("");
   const [scale, setScale] = useState(1);
+  const [tplBytes, setTplBytes] = useState<ArrayBuffer | null>(null);
   type Place = { id?: string; name: string };
   const [tambons, setTambons] = useState<Place[]>(DEFAULT_TAMBON.map(name => ({ name })));
   const [amphoes, setAmphoes] = useState<Place[]>(DEFAULT_AMPHOE.map(name => ({ name })));
@@ -132,6 +134,11 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
   const [host, setHost] = useState<HTMLElement | null>(null);
 
   useEffect(() => { setHost(document.body); }, []);
+  useEffect(() => { // โหลดไฟล์แบบฟอร์มมาเรนเดอร์ตัวอย่าง (แก้แบบฟอร์มแล้วตัวอย่างต้องเปลี่ยนตาม)
+    if (!tpl) return; let off = false;
+    fetchTemplateBytes(supabase, tpl.id).then(b => { if (!off) setTplBytes(b); }).catch(e => { if (!off) setErr(e instanceof Error ? e.message : "โหลดแบบฟอร์มไม่สำเร็จ"); });
+    return () => { off = true; };
+  }, [tpl?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadPlaces = async () => {
     const { data: rows, error } = await supabase.from("notice_places").select("id, kind, name, sort_order").order("sort_order").order("name");
     if (error || !rows || rows.length === 0) return; // ยังไม่ได้รัน migration 026 → ใช้รายการเริ่มต้น
@@ -403,7 +410,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
                 <div className="field"><label htmlFor="ne-aff">ผู้ใช้ไฟฟ้าในพื้นที่ที่ได้รับผลกระทบ *</label>
                   <input id="ne-aff" value={l.affected} onChange={e => set<LineData>({ affected: e.target.value })} placeholder="เช่น องค์การบริหารส่วนตำบลคำเตย" /></div>
                 {signerSelect}
-                <p className="muted ne-fixed">{tpl ? "ตัวอย่างเป็นแบบมาตรฐาน — ไฟล์ Word ใช้ข้อความตามแบบฟอร์มของคุณ" : "เลขที่หนังสือ มท.5306.46/กฟจ.นพ. และข้อความอื่นล็อกตามแบบ"}</p>
+                <p className="muted ne-fixed">{tpl ? "ตัวอย่างแสดงตามแบบฟอร์มของคุณ (แก้แบบฟอร์มแล้วตัวอย่างเปลี่ยนตาม)" : "เลขที่หนังสือ มท.5306.46/กฟจ.นพ. และข้อความอื่นล็อกตามแบบ"}</p>
               </>
             )}
             </fieldset>
@@ -443,7 +450,7 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
 
           <div className="ne-preview" ref={boxRef}>
             <div className="ne-prevbar">
-              <label className="ne-hl-toggle"><input type="checkbox" checked={hl} onChange={e => setHl(e.target.checked)} /> แสดงสีเหลืองที่ช่องซึ่งแก้ได้</label>
+              {!tpl && <label className="ne-hl-toggle"><input type="checkbox" checked={hl} onChange={e => setHl(e.target.checked)} /> แสดงสีเหลืองที่ช่องซึ่งแก้ได้</label>}
               {kind === "line" && (
                 <div className="ne-pager" role="group" aria-label="เลือกหนังสือแต่ละฉบับ">
                   <button type="button" className="btn secondary" disabled={cur === 0} onClick={() => goto(cur - 1)} aria-label="ฉบับก่อนหน้า">‹ ก่อนหน้า</button>
@@ -456,13 +463,18 @@ export function NoticeEditor({ plan, kind, notice, seed, signers, supabase, prof
             </div>
             <div className="ne-scale" style={{ height: 1123 * scale }}>
               <div style={{ width: PAPER_W, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-                <NoticePaper kind={kind} data={data} hl={hl} />
+                {tpl && kind === "line" ? (tplBytes
+                  ? <TplPaper dep={JSON.stringify(data)} make={() => buildTemplateDocx(tplBytes, lineToRow(data as LineData), (data as LineData).signer)} />
+                  : <p className="muted" style={{ padding: 24 }}>กำลังโหลดแบบฟอร์ม…</p>)
+                  : <NoticePaper kind={kind} data={data} hl={hl} />}
               </div>
             </div>
           </div>
         </div>
       </section>
-      {host && createPortal(<div className="notice-print-host" aria-hidden="true">{kind === "line" ? commit().map((p, i) => <NoticePaper key={i} kind="line" data={p.data} />) : <NoticePaper kind={kind} data={data} />}</div>, host)}
+      {host && createPortal(<div className="notice-print-host" aria-hidden="true">{tpl && kind === "line"
+        ? (tplBytes && <TplPaper delay={400} dep={JSON.stringify(commit().map(p => p.data))} make={() => { const items = commit().map(p => ({ values: lineToRow(p.data), signer: p.data.signer })); return items.length > 1 ? buildTemplateBundleDocx(tplBytes, items) : buildTemplateDocx(tplBytes, items[0].values, items[0].signer); }} />)
+        : kind === "line" ? commit().map((p, i) => <NoticePaper key={i} kind="line" data={p.data} />) : <NoticePaper kind={kind} data={data} />}</div>, host)}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { renderDocxPaper } from "@/lib/docx-paper";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NoticeTemplate } from "@/lib/notice";
@@ -103,11 +104,10 @@ export function TemplateEditor({ template, supabase, onClose, onSaved }: {
     const tm = setTimeout(async () => {
       try {
         const blob = await rebuildDocx(bytes, items);
-        const { renderAsync } = await import("docx-preview");
         if (!host.current || off) return;
         const top = stage.current?.scrollTop ?? 0;
         host.current.innerHTML = "";
-        await renderAsync(blob, host.current, undefined, { className: "docx", breakPages: true, ignoreLastRenderedPageBreak: true, inWrapper: true });
+        await renderDocxPaper(blob, host.current);
         if (off) return;
         decorate();
         if (stage.current) stage.current.scrollTop = top;

@@ -1,5 +1,6 @@
 "use client";
 
+import { renderDocxPaper } from "@/lib/docx-paper";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -109,7 +110,7 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [template.id]);
 
-  // ตัวอย่างโดยประมาณ: สร้างไฟล์ Word จากค่าที่กรอก แล้วแสดงผ่าน docx-preview
+  // ตัวอย่างโดยประมาณ: สร้างไฟล์ Word จากค่าที่กรอก แล้วแสดงเป็นหน้ากระดาษ (docx-paper)
   useEffect(() => {
     if (!bytes || !schema) return;
     let off = false;
@@ -117,11 +118,10 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
       try {
         const keep = prevRef.current?.scrollTop ?? 0;
         const blob = await buildFromTemplate(bytes, values, signer);
-        const { renderAsync } = await import("docx-preview");
         for (const el of [prevRef.current, printRef.current]) {
           if (!el || off) continue;
           el.innerHTML = "";
-          await renderAsync(blob, el, undefined, { className: "docx", inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true });
+          await renderDocxPaper(blob, el);
         }
         const pv = prevRef.current;
         if (pv && !off) { // ย่อหน้ากระดาษให้พอดีความกว้างช่องตัวอย่าง (ไม่ต้องเลื่อนซ้าย-ขวา)
