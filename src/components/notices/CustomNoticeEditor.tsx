@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { downloadBlob } from "@/lib/plan-image";
-import { DEFAULT_AMPHOE, DEFAULT_TAMBON, composeArea, isTime, splitLocal, thaiDateShort, todayIso } from "@/lib/notice";
+import { DEFAULT_AMPHOE, DEFAULT_TAMBON, composeArea, withBoriwen, isTime, splitLocal, thaiDateShort, todayIso } from "@/lib/notice";
 import type { CustomNotice, NoticeTemplate, Signer } from "@/lib/notice";
 import { analyzeTemplate, buildFromTemplate, emptyRow, missing } from "@/lib/notice-template";
 import type { Row, Schema, TNode, TemplateSettings } from "@/lib/notice-template";
@@ -142,7 +142,7 @@ export function CustomNoticeEditor({ plan, template, notice, signers, supabase, 
   const setWork = (patch: Record<string, string>) => setValues(v => {
     const n: Row = { ...v, ...patch };
     const get = (k: string) => String(n[k] ?? "");
-    const area = composeArea(get("_village"), get("_tambon"), get("_amphoe"));
+    const area = composeArea(withBoriwen(get("_village")), get("_tambon"), get("_amphoe"));
     n[WORK] = get("_desc").replace(/\s*\n\s*/g, " ").trim() + (area ? " " + area : "");
     return n;
   });
