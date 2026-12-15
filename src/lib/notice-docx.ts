@@ -142,6 +142,9 @@ export async function buildLineBundleDocx(list: LineData[]): Promise<Blob> {
   return zip.generateAsync({ type: "blob", mimeType: MIME, compression: "DEFLATE" });
 }
 
+/** แบบฟอร์มมักเว้นวรรคด้วยการเคาะสเปซรัวๆ (เช่น 12 ครั้งก่อน "ตั้งแต่เวลา") ทำให้เกิดช่องห่างกว้าง: ย่อ 6 ตัวขึ้นไประหว่างข้อความเหลือ 1 ตัว (ไม่แตะแท็บ/ย่อหน้าที่ใช้เยื้อง) */
+export const squeezeSpaces = (xml: string) => xml.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, o: string, t: string, c: string) => o + t.replace(/(\S) {6,}(?=\S)/g, "$1 ") + c);
+
 async function rewriteDoc(blob: Blob, fn: (xml: string) => string): Promise<Blob> {
   const zip = await JSZip.loadAsync(await blob.arrayBuffer());
   const f = zip.file("word/document.xml"); if (!f) return blob;
@@ -150,7 +153,7 @@ async function rewriteDoc(blob: Blob, fn: (xml: string) => string): Promise<Blob
 }
 /** สร้าง Word จากแบบฟอร์มที่อัปโหลด + จุดตัดบรรทัดไทยเหมือนแบบมาตรฐาน */
 export async function buildTemplateDocx(bytes: ArrayBuffer, values: Record<string, unknown>, signer: { name: string; position: string }): Promise<Blob> {
-  return rewriteDoc(await buildFromTemplate(bytes, values as never, signer), breakOpportunities);
+  return rewriteDoc(await buildFromTemplate(bytes, values as never, signer), x => breakOpportunities(squeezeSpaces(x)));
 }
 /** หนังสือเฉพาะไลน์หลายฉบับจากแบบฟอร์มเดียวกัน รวมเป็นไฟล์ Word เดียว (ฉบับละหน้า) */
 export async function buildTemplateBundleDocx(bytes: ArrayBuffer, list: { values: Record<string, unknown>; signer: { name: string; position: string } }[]): Promise<Blob> {
@@ -170,5 +173,5 @@ export async function buildTemplateBundleDocx(bytes: ArrayBuffer, list: { values
     return b.startsWith("<w:pPr>", at) ? b.slice(0, at) + "<w:pPr><w:pageBreakBefore/>" + b.slice(at + 7) : b.slice(0, at) + "<w:pPr><w:pageBreakBefore/></w:pPr>" + b.slice(at);
   };
   const xml = parts[0].head + parts.map((p, i) => (i === 0 ? p.body : nextPage(p.body))).join("") + parts[0].tail;
-  return rewriteDoc(first as Blob, () => breakOpportunities(xml));
+  return rewriteDoc(first as Blob, () => breakOpportunities(squeezeSpaces(xml)));
 }

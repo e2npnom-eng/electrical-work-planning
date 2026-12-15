@@ -47,7 +47,7 @@ async function imageUrl(ctx: Ctx, rid: string, relFile: Record<string, string>):
 
 const TOK = /\{\{[^{}]*\}\}/g;
 function addText(parent: HTMLElement, text: string) {
-  text = text.replace(/\u200b/g, "");
+  text = text.replace(/\u200b/g, "").replace(/(\S) {6,}(?=\S)/g, "$1 "); // เคาะสเปซรัวๆ ในแบบฟอร์ม = เว้นวรรคเดียว (เหมือนไฟล์ Word ที่ออก)
   if (!text) return;
   if (!/[\u0e00-\u0e7f]/.test(text)) { parent.append(text); return; }
   let prev = false;
