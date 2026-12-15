@@ -18,8 +18,20 @@ export async function fetchTemplateBytes(supabase: SupabaseClient, id: string): 
 }
 
 import type { NoticeTemplate } from "./notice";
+import { LINE_TPL_CORE, LINE_TPL_FIELDS } from "./notice";
+import { analyzeTemplate } from "./notice-template";
 export async function loadTemplates(supabase: SupabaseClient): Promise<NoticeTemplate[]> {
   const { data } = await supabase.from("notice_templates").select("id, key, name, active, sort_order, settings").order("sort_order");
   return ((data ?? []) as unknown as { id: string; key: string | null; name: string; active: boolean; sort_order: number; settings: Record<string, unknown> | null }[])
     .map(t => ({ ...t, settings: t.settings ?? {}, has_file: !t.key }));
+}
+
+/** แบบฟอร์ม Word นี้เป็นหนังสือเฉพาะไลน์ (มีเฉพาะช่องมาตรฐานของหนังสือเฉพาะไลน์) ใช้หน้าจอเดียวกับแบบมาตรฐานได้หรือไม่ */
+export async function isLineTemplate(supabase: SupabaseClient, id: string): Promise<boolean> {
+  try {
+    const sc = await analyzeTemplate(await fetchTemplateBytes(supabase, id));
+    if (sc.errors.length || sc.nodes.some(n => n.kind !== "field")) return false;
+    const names = sc.nodes.map(n => n.name);
+    return LINE_TPL_CORE.every(x => names.includes(x)) && names.every(x => LINE_TPL_FIELDS.includes(x));
+  } catch { return false; }
 }

@@ -16,6 +16,8 @@ export type LineData = {
 };
 export type Notice = {
   id: string; plan_id: string | null; kind: NoticeKind; data: GeneralData | LineData; updated_at?: string;
+  /** หนังสือที่สร้างจากแบบฟอร์มที่อัปโหลด/สำเนา (ใช้หน้าจอเดียวกับแบบมาตรฐาน แต่ออกไฟล์ Word จากแบบฟอร์มนั้น) */
+  template_id?: string | null;
 };
 
 export const KIND_LABEL: Record<NoticeKind, string> = {
@@ -175,3 +177,12 @@ export function noticeListLabel(kind: "general" | "line", data: GeneralData | Li
   const d = data as LineData;
   return ["หนังสือถึง " + d.to, (d.village || "").trim()].filter(Boolean).join(" · ");
 }
+
+/** ช่องในแบบฟอร์ม Word ที่ตรงกับหนังสือเฉพาะไลน์ของระบบ (แบบฟอร์มที่มีเฉพาะช่องเหล่านี้ใช้หน้าจอเดียวกับแบบมาตรฐานได้) */
+export const LINE_TPL_FIELDS = ["วันที่หนังสือ", "เรียน", "งานที่ดำเนินการ", "วันที่ดับไฟ", "เวลาเริ่ม", "เวลาสิ้นสุด", "ผู้ใช้ไฟฟ้าที่ได้รับผลกระทบ"];
+export const LINE_TPL_CORE = LINE_TPL_FIELDS.filter(x => x !== "วันที่หนังสือ");
+/** ข้อมูลหนังสือเฉพาะไลน์ -> ค่าที่ใส่ช่อง {{…}} ของแบบฟอร์ม Word */
+export const lineToRow = (d: LineData): Record<string, string> => ({
+  "วันที่หนังสือ": d.letterDate, "เรียน": d.to, "งานที่ดำเนินการ": lineWork(d), "วันที่ดับไฟ": d.date,
+  "เวลาเริ่ม": d.start, "เวลาสิ้นสุด": d.end, "ผู้ใช้ไฟฟ้าที่ได้รับผลกระทบ": d.affected
+});

@@ -1,3 +1,4 @@
+import { buildFromTemplate } from "@/lib/notice-template";
 import JSZip from "jszip";
 import { TXT, placeList, signerLines, thaiDate, thaiDateBE, thaiDateFull, thaiRange, lineWork, LETTER_GAP, thaiTokens } from "./notice";
 import type { GeneralData, LineData, NoticeKind } from "./notice";
@@ -139,4 +140,35 @@ export async function buildLineBundleDocx(list: LineData[]): Promise<Blob> {
   const body = list.map((d, i) => (i === 0 ? lineBody(tpl, d) : newPage(lineBody(tpl, d)))).join("");
   zip.file("word/document.xml", breakOpportunities(tpl.head + body + tpl.tail));
   return zip.generateAsync({ type: "blob", mimeType: MIME, compression: "DEFLATE" });
+}
+
+async function rewriteDoc(blob: Blob, fn: (xml: string) => string): Promise<Blob> {
+  const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+  const f = zip.file("word/document.xml"); if (!f) return blob;
+  zip.file("word/document.xml", fn(await f.async("string")));
+  return zip.generateAsync({ type: "blob", mimeType: MIME, compression: "DEFLATE" });
+}
+/** สร้าง Word จากแบบฟอร์มที่อัปโหลด + จุดตัดบรรทัดไทยเหมือนแบบมาตรฐาน */
+export async function buildTemplateDocx(bytes: ArrayBuffer, values: Record<string, unknown>, signer: { name: string; position: string }): Promise<Blob> {
+  return rewriteDoc(await buildFromTemplate(bytes, values as never, signer), breakOpportunities);
+}
+/** หนังสือเฉพาะไลน์หลายฉบับจากแบบฟอร์มเดียวกัน รวมเป็นไฟล์ Word เดียว (ฉบับละหน้า) */
+export async function buildTemplateBundleDocx(bytes: ArrayBuffer, list: { values: Record<string, unknown>; signer: { name: string; position: string } }[]): Promise<Blob> {
+  const parts: { head: string; body: string; tail: string }[] = [];
+  let first: Blob | null = null;
+  for (const it of list) {
+    const blob = await buildFromTemplate(bytes, it.values as never, it.signer);
+    if (!first) first = blob;
+    const z = await JSZip.loadAsync(await blob.arrayBuffer());
+    const x = await (z.file("word/document.xml") as JSZip.JSZipObject).async("string");
+    const i = x.indexOf("<w:body>") + 8, j = x.lastIndexOf("<w:sectPr");
+    parts.push({ head: x.slice(0, i), body: x.slice(i, j), tail: x.slice(j) });
+  }
+  const nextPage = (b: string) => {
+    const m = /<w:p(?:\s[^>]*)?>/.exec(b); if (!m) return b;
+    const at = m.index + m[0].length;
+    return b.startsWith("<w:pPr>", at) ? b.slice(0, at) + "<w:pPr><w:pageBreakBefore/>" + b.slice(at + 7) : b.slice(0, at) + "<w:pPr><w:pageBreakBefore/></w:pPr>" + b.slice(at);
+  };
+  const xml = parts[0].head + parts.map((p, i) => (i === 0 ? p.body : nextPage(p.body))).join("") + parts[0].tail;
+  return rewriteDoc(first as Blob, () => breakOpportunities(xml));
 }
