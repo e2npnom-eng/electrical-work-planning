@@ -131,16 +131,19 @@ export const cleanPlaceName = (kind: "tambon" | "amphoe", s: string) =>
 export const composeArea = (village: string, tambon?: string, amphoe?: string) =>
   [village.trim(), tambon ? `ตำบล${tambon}` : "", amphoe ? `อำเภอ${amphoe}` : ""].filter(Boolean).join(" ");
 
+/** ใส่คำว่า "บริเวณ" นำหน้าชื่อบ้าน/บริเวณ (ไม่ซ้ำถ้าพิมพ์มาแล้ว) */
+export const withBoriwen = (v: string) => { const t = v.trim(); return !t ? "" : /^บริเวณ/.test(t) ? t : "บริเวณ" + t; };
+
 /** รายละเอียดงานในหนังสือเฉพาะไลน์ + สถานที่ (ชื่อบ้าน ตำบล อำเภอ) ถ้ามี */
 export const lineWork = (d: { desc: string; village?: string; tambon?: string; amphoe?: string }) => {
-  const area = composeArea(d.village ?? "", d.tambon, d.amphoe);
+  const area = composeArea(withBoriwen(d.village ?? ""), d.tambon, d.amphoe);
   return d.desc.replace(/\s*\n\s*/g, " ").trim() + (area ? " " + area : "");
 };
 
 
 /** คำที่ตัวแยกคำภาษาไทยของเบราว์เซอร์แยกผิด (เช่น "ผลก|ระ|ทบ") ห้ามตัดบรรทัดกลางคำเหล่านี้ */
 export const PROTECT = new Set<string>([
-  "ผลกระทบ", "ผู้ใช้", "ผู้ป่วย", "ผู้ปฏิบัติงาน", "ผู้จัดการ", "ธนาคาร", "อุปกรณ์", "ปฏิบัติงาน", "ภูมิภาค", "โรงพยาบาล", "โรงเรียน", "เทศบาล", "สุขภาพ", "ส่งเสริมสุขภาพ", "รายละเอียด", "ประชาสัมพันธ์", "ประสิทธิภาพ", "อาจสามารถ", "ท่าอุเทน", "นครพนม",
+  "ผลกระทบ", "บริเวณ", "ผู้ใช้", "ผู้ป่วย", "ผู้ปฏิบัติงาน", "ผู้จัดการ", "ธนาคาร", "อุปกรณ์", "ปฏิบัติงาน", "ภูมิภาค", "โรงพยาบาล", "โรงเรียน", "เทศบาล", "สุขภาพ", "ส่งเสริมสุขภาพ", "รายละเอียด", "ประชาสัมพันธ์", "ประสิทธิภาพ", "อาจสามารถ", "ท่าอุเทน", "นครพนม",
   "เวินพระบาท", "กุรุคุ", "นาทราย", "นาราชควาย", "วังตามัว", "ขามเฒ่า", "รามราช", "ในเมือง", "โพธิ์ตาก", "หนองญาติ", "บ้านผึ้ง", "คำเตย", "ดงขวาง"
 ]);
 let protRe: RegExp | null = null;

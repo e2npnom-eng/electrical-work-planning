@@ -60,7 +60,13 @@ function addTokens(parent: HTMLElement, text: string, state: { prev: boolean }) 
   const toks = thaiTokens(text);
   for (let i = 0; i < toks.length; i++) {
     const g = toks[i];
-    if (!g.word) { parent.append(g.t); state.prev = false; continue; }
+    if (!g.word) { // คำอังกฤษ/ตัวเลข (เช่น UG) ไม่ให้ถูกถ่างระหว่างตัวอักษรตอนจัดบรรทัดแบบกระจาย
+      g.t.split(/([A-Za-z0-9][A-Za-z0-9.,:\/\-]*)/).forEach((part, k) => {
+        if (!part) return;
+        if (k % 2) { const sp = document.createElement("span"); sp.className = "dp-lat"; sp.textContent = part; parent.append(sp); } else parent.append(part);
+      });
+      state.prev = false; continue;
+    }
     let t = g.t;
     if (PREFIX.has(t)) { // คำนำหน้าชื่อ (สาขา/ตำบล/อำเภอ…) ติดกับชื่อที่ตามมาทันที ไม่ตัดแยก
       let n = 0;
