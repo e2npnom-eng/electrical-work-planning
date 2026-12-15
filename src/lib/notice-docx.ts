@@ -124,6 +124,7 @@ function breakOpportunities(xml: string): string {
       if (!/[\u0E00-\u0E7F]/.test(t)) return o + t + c;
       let prevWord = false; let r = "";
       for (const g of thaiTokens(t)) { if (g.word && prevWord) r += "\u200b"; r += g.t; prevWord = g.word; }
+      r = r.replace(/(สาขา|ตำบล|อำเภอ|จังหวัด|บ้าน|ธนาคาร)\u200b/g, "$1"); // คำนำหน้าชื่อไม่แยกจากชื่อ
       return o + r + c;
     });
   });
@@ -143,7 +144,11 @@ export async function buildLineBundleDocx(list: LineData[]): Promise<Blob> {
 }
 
 /** แบบฟอร์มมักเว้นวรรคด้วยการเคาะสเปซรัวๆ (เช่น 12 ครั้งก่อน "ตั้งแต่เวลา") ทำให้เกิดช่องห่างกว้าง: ย่อ 6 ตัวขึ้นไประหว่างข้อความเหลือ 1 ตัว (ไม่แตะแท็บ/ย่อหน้าที่ใช้เยื้อง) */
-export const squeezeSpaces = (xml: string) => xml.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, o: string, t: string, c: string) => o + t.replace(/(\S) {6,}(?=\S)/g, "$1 ") + c);
+const MONTH_RE = "(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)";
+const GROUP_RE = new RegExp("(?:ตั้งแต่เวลา +)?\\d{1,2}[.:]\\d{2} *[–\\-] *\\d{1,2}[.:]\\d{2}(?: *น\\.)?|ที่ +\\d{1,2} +" + MONTH_RE + " +\\d{4}|\\d{1,2} +" + MONTH_RE + " +\\d{4}|จำกัด *\\(มหาชน\\)|หมู่ที่ *\\d+", "g");
+/** ชุดข้อความที่ต้องไม่ตัดกลาง (ช่วงเวลา วันที่ จำกัด (มหาชน)): ใช้ช่องว่างไม่ตัดบรรทัด ถ้าไม่พอบรรทัดจะขึ้นบรรทัดใหม่ทั้งชุด */
+const bindGroups = (t: string) => t.replace(GROUP_RE, m => m.replace(/ /g, "\u00a0"));
+export const squeezeSpaces = (xml: string) => xml.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g, (_m, o: string, t: string, c: string) => o + bindGroups(t.replace(/(\S) {6,}(?=\S)/g, "$1 ")) + c);
 
 async function rewriteDoc(blob: Blob, fn: (xml: string) => string): Promise<Blob> {
   const zip = await JSZip.loadAsync(await blob.arrayBuffer());

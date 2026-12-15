@@ -46,27 +46,47 @@ async function imageUrl(ctx: Ctx, rid: string, relFile: Record<string, string>):
 }
 
 const TOK = /\{\{[^{}]*\}\}/g;
+const MONTH = "(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)";
+/** ชุดข้อความที่ต้องไม่ถูกตัดกลาง: ถ้าไม่พอบรรทัดให้ขึ้นบรรทัดใหม่ทั้งชุด */
+const GROUP = new RegExp(
+  "(?:ตั้งแต่เวลา\\s+)?\\d{1,2}[.:]\\d{2}\\s*[–\\-]\\s*\\d{1,2}[.:]\\d{2}(?:\\s*น\\.)?" +      // ช่วงเวลา
+  "|ที่\\s+\\d{1,2}\\s+" + MONTH + "\\s+\\d{4}" +                                                     // ที่ 24 ธันวาคม 2569
+  "|\\d{1,2}\\s+" + MONTH + "\\s+\\d{4}" +
+  "|จำกัด\\s*\\(มหาชน\\)" +
+  "|หมู่ที่\\s*\\d+", "g");
+const PREFIX = new Set(["สาขา", "ตำบล", "อำเภอ", "จังหวัด", "บ้าน", "ตำบลใน", "ห้าง", "ร้าน", "ธนาคาร"]);
+function wordSpan(t: string) { const s = document.createElement("span"); s.className = "dp-w"; s.textContent = t; return s; }
+function addTokens(parent: HTMLElement, text: string, state: { prev: boolean }) {
+  const toks = thaiTokens(text);
+  for (let i = 0; i < toks.length; i++) {
+    const g = toks[i];
+    if (!g.word) { parent.append(g.t); state.prev = false; continue; }
+    let t = g.t;
+    if (PREFIX.has(t)) { // คำนำหน้าชื่อ (สาขา/ตำบล/อำเภอ…) ติดกับชื่อที่ตามมาทันที ไม่ตัดแยก
+      let n = 0;
+      while (n < 3 && i + 1 < toks.length && toks[i + 1].word) { t += toks[i + 1].t; i++; n++; }
+    }
+    if (state.prev) parent.append(document.createElement("wbr"));
+    parent.append(wordSpan(t)); state.prev = true;
+  }
+}
 function addText(parent: HTMLElement, text: string) {
   text = text.replace(/\u200b/g, "").replace(/(\S) {6,}(?=\S)/g, "$1 "); // เคาะสเปซรัวๆ ในแบบฟอร์ม = เว้นวรรคเดียว (เหมือนไฟล์ Word ที่ออก)
   if (!text) return;
   if (!/[\u0e00-\u0e7f]/.test(text)) { parent.append(text); return; }
-  let prev = false;
-  // {{ช่องกรอก}} คงเป็นก้อนเดียว (ไม่แยกคำ) เพื่อให้หน้าแก้ไขแบบฟอร์มไฮไลต์ได้
-  const parts: { t: string; tok: boolean }[] = []; let last = 0;
-  for (const m of text.matchAll(TOK)) { if (m.index! > last) parts.push({ t: text.slice(last, m.index), tok: false }); parts.push({ t: m[0], tok: true }); last = m.index! + m[0].length; }
-  if (last < text.length) parts.push({ t: text.slice(last), tok: false });
-  for (const part of parts) {
-    if (part.tok) {
-      if (prev) parent.append(document.createElement("wbr"));
-      const s = document.createElement("span"); s.className = "dp-w"; s.textContent = part.t; parent.append(s); prev = true; continue;
-    }
-    for (const g of thaiTokens(part.t)) {
-      if (g.word) {
-        if (prev) parent.append(document.createElement("wbr"));
-        const s = document.createElement("span"); s.className = "dp-w"; s.textContent = g.t; parent.append(s); prev = true;
-      } else { parent.append(g.t); prev = false; }
-    }
+  const state = { prev: false };
+  // {{ช่องกรอก}} และชุดข้อความ (เวลา/วันที่/จำกัด (มหาชน)) คงเป็นก้อนเดียว
+  const marks: { i: number; t: string }[] = [];
+  for (const re of [TOK, GROUP]) for (const m of text.matchAll(re)) marks.push({ i: m.index!, t: m[0] });
+  marks.sort((a, b) => a.i - b.i);
+  let last = 0;
+  for (const m of marks) {
+    if (m.i < last) continue;
+    if (m.i > last) addTokens(parent, text.slice(last, m.i), state);
+    if (state.prev) parent.append(document.createElement("wbr"));
+    parent.append(wordSpan(m.t)); state.prev = true; last = m.i + m.t.length;
   }
+  if (last < text.length) addTokens(parent, text.slice(last), state);
 }
 
 type Pending = { img: HTMLImageElement; rid: string; page?: { h: string; v: string; ox: number; oy: number } };
