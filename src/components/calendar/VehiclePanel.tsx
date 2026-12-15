@@ -6,6 +6,9 @@ import { fmtTime } from "@/lib/plan-meta";
 import type { Vehicle, WorkPlan } from "@/types/plan";
 import { fromYmd, ymd } from "./dates";
 
+/** "นพ.05 (ทีมตัดต้นไม้)" → ชื่อ "นพ.05" + หมายเหตุ "(ทีมตัดต้นไม้)" (แสดงคนละบรรทัด) */
+const splitCode = (code: string) => { const m = code.match(/^(.*?)\s*(\([^)]*\))\s*$/); return m && m[1] ? { main: m[1], note: m[2] } : { main: code, note: "" }; };
+
 export type VehicleRow = { v: Vehicle; uses: WorkPlan[] };
 
 /** แผง "รถวันนี้ / สถานะรถ": เลือกวันที่ดูว่าคันไหนว่าง และกดที่รถเพื่อเพิ่มแผนงานด้วยรถคันนั้น */
@@ -73,7 +76,11 @@ export function VehiclePanel({ vehicles, rows, vehDate, setVehDate, onPick, onOp
                   onClick={() => onPick(v, vehDate)}
                   onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onPick(v, vehDate); } }}>
                   <div className="veh-top">
-                    <span><b>🚗 {v.code}</b>{v.plate && <small className="muted"> {v.plate}</small>}</span>
+                    <span className="veh-name">
+                      <b>🚗 {splitCode(v.code).main}</b>
+                      {splitCode(v.code).note && <small className="veh-note">{splitCode(v.code).note}</small>}
+                      {v.plate && <small className="muted">{v.plate}</small>}
+                    </span>
                     <span className="veh-state">{uses.length ? "ใช้งาน" : "ว่าง"}</span>
                   </div>
                   {uses.map(p => (
