@@ -1601,6 +1601,7 @@ section.docx.dp-page article { display: flex; flex-direction: column; }
 section.docx.dp-page article > p, section.docx.dp-page td > p { margin: 0; white-space: pre-wrap; position: relative; overflow-wrap: normal; word-break: normal; }
 section.docx.dp-page article > p { display: block; }
 .dp-w { white-space: nowrap; }
+.dp-lat { display: inline-block; white-space: nowrap; }
 .dp-tab { display: inline-block; white-space: pre; }
 .dp-foot { position: absolute; }
 .dp-foot p { margin: 0; }
